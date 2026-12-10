@@ -1,0 +1,29 @@
+{
+  "name": "OpenDUNE",
+  "description": "Dune II (1993) with the OpenDUNE engine. Bring your own data: the freeware DUNE2 PAK set (DUNE.PAK, ENGLISH.PAK, SCENARIO.PAK, ...) in /opendune on the SD card.",
+  "repository_url": "https://github.com/annejan/tanmatsu-OpenDUNE",
+  "categories": [
+    "games"
+  ],
+  "version": "0.1.0",
+  "icon": {
+    "16x16": "icon16.png",
+    "32x32": "icon32.png",
+    "64x64": "icon64.png"
+  },
+  "author": "Westwood Studios / Electronic Arts - OpenDUNE contributors - Tanmatsu port by Anne Jan Brouwer",
+  "license_type": "GPL-2.0-only",
+  "license_file": "LICENSE",
+  "application": [
+    {
+      "targets": [
+        "tanmatsu",
+        "konsool"
+      ],
+      "revision": 1,
+      "bsp_version": 2,
+      "type": "appfs",
+      "executable": "opendune.bin"
+    }
+  ]
+}

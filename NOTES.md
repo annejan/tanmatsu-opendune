@@ -5,7 +5,13 @@ Port of Dune II (Westwood, 1993) to the Tanmatsu badge, using OpenDUNE
 
 ## Human's answers
 
-- (pending opening message)
+- Engine confirmed: OpenDUNE. Badge plugged in + claimed (2026-12-10).
+- Build 1 = eyes only (SD log, crash record, data-not-found screen,
+  heartbeat). Confirmed "yes plz .. let's go".
+- Game files NEVER committed, only sourcecode. Extra data downloads on
+  human's machine (not in repo): Dune-II-Building-of-a-Dynasty DOS EN-FR-DE,
+  DOS EN, DOS EN-ES-IT disc image, DOS EN ISO, Amiga EN — all in ~/Downloads.
+  Current data/src/DUNE2 (freeware PAKs) is sufficient for OpenDUNE.
 
 ## Decisions
 
@@ -19,12 +25,25 @@ Port of Dune II (Westwood, 1993) to the Tanmatsu badge, using OpenDUNE
 
 ## Badge protocol
 
-- (pending: who shares the badge?)
+- Badge plugged in + claimed (2026-12-10). No other session shares it yet.
+- Never flash/erase over serial (`/dev/ttyACM*`): badgelink uploads only.
+- Ask the human before every badgelink command.
+- Build → `make install-sd` (uploads metadata + icons + bin to
+  `/sd/apps/com.annejan.opendune`) → `make run` (badgelink start).
 
 ## Build list
 
-- (pending)
+- [x] Build 1 (eyes only): scaffold + SD log, crash record, data-not-found
+  screen, heartbeat. Debug + release both compile (2026-12-10).
+- [ ] Build 1 playtest: boot on badge, fetch log, verify heartbeat + crash
+  record path.
+- [ ] Build 2: engine sources (opendune/source.list non-SDL branches) behind
+  shims; video 320×200 → panel, audio U8 22050 → ES8156, MT-32 via
+  mt32mpu.c, cores 0/1 split. DUNE_DATA_DIR="/sd/opendune".
+- [ ] Build 3+: input (touchscreen/keyboard → SDL-less input.c), music,
+  network play, polish.
 
 ## Lessons for the skill
 
-- (pending)
+- (pending: one bullet per lesson — fact + source file:line/commit +
+  "Badge: yes/no" + target skill file)
