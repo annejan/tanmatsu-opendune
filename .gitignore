@@ -1,0 +1,7 @@
+# Game data never goes in the repo (port-game rule 9)
+/data/
+/build/
+/sdkconfig
+/sdkconfig.old
+/dependencies.lock
+managed_components/
