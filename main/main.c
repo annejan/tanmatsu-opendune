@@ -13,7 +13,7 @@
 #include "bsp/input.h"
 #include "bsp/power.h"
 #include "bsp/storage.h"
-#include "crashlog.h"
+#include "od_crashlog.h"
 #include "esp_heap_caps.h"
 #include "esp_log.h"
 #include "esp_system.h"

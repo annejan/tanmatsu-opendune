@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: 2026 Anne Jan Brouwer
 // SPDX-License-Identifier: GPL-3.0-or-later
 //
-// See crashlog.h. esp_panic_handler is wrapped (-Wl,--wrap=esp_panic_handler,
+// See od_crashlog.h. esp_panic_handler is wrapped (-Wl,--wrap=esp_panic_handler,
 // as the ESP-IDF documentation describes): record, then hand over. Release
 // builds keep only the wrapper, for the restart into the launcher.
 //
@@ -13,7 +13,7 @@
 //   heap. If that reporting run crashes too, the record is still unreported,
 //   and this time the restart goes to the launcher. (From tanmatsu-lara.)
 
-#include "crashlog.h"
+#include "od_crashlog.h"
 
 #include "bootloader_common.h"
 
