@@ -203,7 +203,8 @@ void app_main(void) {
 }
 
 void __wrap_exit(int status) {
-    ESP_LOGW(TAG, "Engine exit called with status %d, restarting to launcher", status);
-    bsp_device_restart_to_launcher();
-    for (;;) {}  // Never returns; bsp_device_restart_to_launcher resets.
+    ESP_LOGW(TAG, "Engine exit called with status %d", status);
+    // Build 3 debug: show the crash screen instead of restarting to launcher,
+    // so the badge stays in debug mode and we can read the log.
+    fatal_message("Engine exit called");
 }

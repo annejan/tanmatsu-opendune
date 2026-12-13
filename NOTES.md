@@ -207,6 +207,10 @@ first after every compaction.
   (opendune.c:922-926) never clears it. Under MOUSE_EMUL numpad 0x5B-0x67 moves
   g_mouseX/Y; 0x63 left click, 0x68 right click (input.c:428-439).
 
+## Questions for the human
+
+Please delete the stray app `opendune` from AppFS. The correct slug is `com.annejan.opendune`; the extra copy cost 13 pages.
+
 ## Badge protocol
 
 - Badge plugged in + claimed (2026-12-10). No other session shares it yet.
