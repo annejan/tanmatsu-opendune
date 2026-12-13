@@ -207,6 +207,16 @@ first after every compaction.
   (opendune.c:922-926) never clears it. Under MOUSE_EMUL numpad 0x5B-0x67 moves
   g_mouseX/Y; 0x63 left click, 0x68 right click (input.c:428-439).
 
+## Build 3 crash on badge
+
+**Symptom:** badge crashes back to launcher after boot. Log files (log.txt, stderr.txt) are 0 bytes.
+
+**Diagnosis:** sdlog_start opens files, but nothing writes to them before the crash. The engine calls exit() very early, before any logging happens. The crash happens either in Input_Tanmatsu_Init, od_engine_main, or at the start of the engine.
+
+**Hypothesis:** The engine crashes during initialization. The __wrap_exit function was restarting to launcher immediately, so we never saw the crash screen. Changed __wrap_exit to call fatal_message instead (commit b803acd) so the badge stays in debug mode and we can read what happened.
+
+**Next:** need to see what the crash screen says, or add more logging before engine main.
+
 ## Questions for the human
 
 Please delete the stray app `opendune` from AppFS. The correct slug is `com.annejan.opendune`; the extra copy cost 13 pages.
