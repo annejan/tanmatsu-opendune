@@ -137,6 +137,49 @@ first after every compaction.
   tables use plain char). Force-included prefix header for DUNE_DATA_DIR.
 - History: 128 entries; Input_History_Add fails when full; engine GameLoop
   polls Input_IsInputAvailable / Input_Wait() & 0x8FF each tick.
+- Build knobs that made the engine compile (commit f481193): -std=gnu17
+  (bool typedef), -fsigned-char, -Dmain=od_engine_main, -include
+  port/od_prefix.h, -D__OS2__ (skips engine os/strings.h:85 snprintf
+  redecl that conflicts with picolibc — picolibc sys/cdefs.h defines
+  __const as an attribute, engine assumes it means `const`; nothing else
+  in picolibc/IDF branches on __OS2__, engine's only other use is
+  types.h:67 assert_compile→no-op, harmless), -Wno-format-overflow,
+  -Wno-format-truncation, -Wno-stringop-truncation,
+  -Wno-unterminated-string-initialization (GCC 15 hardening vs engine
+  C89 idioms; fixed-size char table keys). PRIV_REQUIRES needs
+  esp_driver_ppa (driver/ppa.h) + esp_mm (esp_cache.h) for port/display.c.
+  ${OD_ENGINE_SRC} deliberately NOT an include dir: engine src/string.h
+  would shadow system <string.h>; port files use relative includes.
+- Video_GetFrameBuffer contract (survey 2026-12-13): gfx.c:174-184 GFX_Init
+  takes ONLY SCREEN_0 (0xFA00=64000) from Video_GetFrameBuffer; screens 1-3
+  it calloc's itself. video_sdl2.c:362 keeps width*(height+4)=320*204=65280
+  bytes; port matches (display_alloc_l8_buffer(320, 204)).
+- Video_SetOffset correction: NO-OP in build 2, not wrap-copy. It is the VGA
+  CRTC start address (video_sdl2.c:61,743 only stores it for its repaint
+  path); engine uses it solely for the explosion shake (explosion.c:141,148).
+  Emulating = wrap-copy the frame buffer per call; skipped.
+- Video_Mouse_SetPosition/SetRegion: NO-OP. Engine draws the cursor into
+  SCREEN_0 itself (gui.c:3901-3925 GUI_Mouse_Show → GUI_DrawSprite) and
+  tracks g_mouseX/Y under MOUSE_EMUL (mouse.c). No hardware cursor exists.
+- Present contract: display_present_l8_async waits for the previous present
+  via a binary semaphore (display.c:513-543 start_present), so sync
+  async+wait per frame in Video_Tick is safe and tear-free; engine renders
+  into the one frame buffer. display_init(320,200) sets the pic size
+  convert_l8 uses (display.c:393). Palette must stay valid through
+  ppa_do_blend → synchronous wait guarantees it; static s_palette[256].
+- Engine init order (opendune.c): Timer_Init(:1161) → Video_Init(:1163) →
+  Timer_Add(Timer_Tick, 1000000/60, false) + Timer_Add(Video_Tick,
+  1000000/frame_rate, true) (:1168-1169) → GFX_Init(:1173) → Input_Init
+  (:1340). Video_Tick is timer-driven at frame_rate (ini default 60), NOT
+  from the main loop.
+- bool interop: GCC stdbool.h under gnu17 does `#define bool _Bool`; engine
+  types.h:112 typedef is skipped when bool is already defined. Port files
+  that include both stdbool (via display.h/esp headers) and engine types.h
+  must include <stdbool.h> FIRST so the whole TU is consistently _Bool.
+- Input entry points for the pump (input.h): Input_EventHandler(uint8 key),
+  Input_HandleInput(uint16 input), Input_Flags_SetBits/ClearBits,
+  Input_IsInputAvailable/Input_Wait/Input_Test. Flags: KEY_RELEASE=0x800,
+  MOUSE_EMUL=0x1000, KBD_MOUSE_CLK=0x2000.
 
 ## Badge protocol
 
