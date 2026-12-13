@@ -54,11 +54,10 @@ void Input_Tanmatsu_Pump(void) {
 		}
 		// Mouse buttons with MOUSE_EMUL flag: engine only handles buttons
 		// when flag is NOT set, so we call Input_HandleInput ourselves.
-		if (mouse.buttons & 0x03) {
-			uint16_t input = Mouse_CheckButtons(mouse.buttons & 0x03);
-			if (input != 0x2D) {  // 0x2D = "no change"
-				Input_HandleInput(input);
-			}
+		// Call on EVERY poll so releases are seen too.
+		uint16_t input = Mouse_CheckButtons(mouse.buttons & 0x03);
+		if (input != 0x2D) {  // 0x2D = "no change"
+			Input_HandleInput(input);
 		}
 	}
 

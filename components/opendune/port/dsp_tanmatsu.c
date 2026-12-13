@@ -20,6 +20,7 @@
 #include "esp_log.h"
 #include "freertos/FreeRTOS.h"
 #include "freertos/task.h"
+#include "freertos/semphr.h"
 
 static char const TAG[] = "dsp";
 
@@ -33,32 +34,35 @@ static int volume = 15;  // Start low; volume keys will change it.
 
 static uint8_t *play_buffer = NULL;
 static volatile uint32_t play_buffer_len = 0;
+static volatile uint32_t play_buffer_cap = 0;  // Capacity (not length) of play_buffer.
 static volatile bool play_status = false;
 static volatile uint32_t play_sample_rate = SAMPLE_RATE;
+static volatile uint32_t play_frame = 0;  // Frame counter for resampling (set to 0 in DSP_Play).
+static SemaphoreHandle_t buffer_mutex = NULL;
 
 static int16_t block[BLOCK_FRAMES * 2];
 
 static void audio_task_entry(void* arg) {
     (void)arg;
-    uint32_t read_pos = 0;  // Read position in play_buffer (8-bit samples)
-    uint32_t frame_count = 0;  // Frame counter for resampling
 
     while (running) {
-        if (!play_status || play_buffer_len == 0 || read_pos >= play_buffer_len) {
+        if (!play_status || play_buffer_len == 0) {
             play_status = false;
-            read_pos = 0;
+            play_frame = 0;
             memset(block, 0, sizeof(block));
             vTaskDelay(pdMS_TO_TICKS(10));
             continue;
         }
 
+        // Take mutex around the loop that fills one block.
+        xSemaphoreTake(buffer_mutex, portMAX_DELAY);
+
         // Convert 8-bit unsigned to 16-bit stereo, resample to SAMPLE_RATE
-        uint32_t samples_to_process = BLOCK_FRAMES;
         uint32_t resample_ratio = (play_sample_rate * 65536) / SAMPLE_RATE;  // 16.16 fixed point
         
-        for (uint32_t i = 0; i < samples_to_process && read_pos < play_buffer_len; i++) {
+        for (uint32_t i = 0; i < BLOCK_FRAMES; i++) {
             // Resample: determine which source sample to read
-            uint32_t src_pos = (frame_count * resample_ratio) >> 16;
+            uint32_t src_pos = (play_frame * resample_ratio) >> 16;
             if (src_pos < play_buffer_len) {
                 uint8_t sample = play_buffer[src_pos];
                 int16_t s16 = ((int16_t)sample - 128) << 8;  // 8-bit unsigned to 16-bit signed
@@ -68,8 +72,10 @@ static void audio_task_entry(void* arg) {
                 block[i * 2] = 0;
                 block[i * 2 + 1] = 0;
             }
-            frame_count++;
+            play_frame++;
         }
+
+        xSemaphoreGive(buffer_mutex);
 
         size_t written = 0;
         esp_err_t res = i2s_channel_write(i2s_handle, block, sizeof(block), &written, pdMS_TO_TICKS(100));
@@ -77,12 +83,21 @@ static void audio_task_entry(void* arg) {
             ESP_LOGW(TAG, "I2S write failed: %s", esp_err_to_name(res));
             vTaskDelay(pdMS_TO_TICKS(50));
         }
+
+        // If we've read past the end, stop.
+        if (play_frame * (play_sample_rate * 65536 / SAMPLE_RATE) / 65536 >= play_buffer_len) {
+            play_status = false;
+            play_frame = 0;
+        }
     }
 }
 
 void DSP_Stop(void) {
+    xSemaphoreTake(buffer_mutex, portMAX_DELAY);
     play_buffer_len = 0;
     play_status = false;
+    play_frame = 0;
+    xSemaphoreGive(buffer_mutex);
 }
 
 void DSP_Uninit(void) {
@@ -94,12 +109,25 @@ void DSP_Uninit(void) {
     bsp_audio_set_amplifier(false);
     free(play_buffer);
     play_buffer = NULL;
+    play_buffer_cap = 0;
+    if (buffer_mutex) {
+        vSemaphoreDelete(buffer_mutex);
+        buffer_mutex = NULL;
+    }
 }
 
 bool DSP_Init(void) {
+    buffer_mutex = xSemaphoreCreateMutex();
+    if (buffer_mutex == NULL) {
+        ESP_LOGE(TAG, "Failed to create mutex");
+        return false;
+    }
+
     esp_err_t err = bsp_audio_get_i2s_handle(&i2s_handle);
     if (err != ESP_OK) {
         ESP_LOGE(TAG, "No I2S handle: %s", esp_err_to_name(err));
+        vSemaphoreDelete(buffer_mutex);
+        buffer_mutex = NULL;
         return false;
     }
 
@@ -113,6 +141,8 @@ bool DSP_Init(void) {
         err = i2s_channel_enable(i2s_handle);
         if (err != ESP_OK) {
             ESP_LOGE(TAG, "Failed to re-enable the I2S channel: %s", esp_err_to_name(err));
+            vSemaphoreDelete(buffer_mutex);
+            buffer_mutex = NULL;
             return false;
         }
     }
@@ -121,9 +151,10 @@ bool DSP_Init(void) {
     bsp_audio_set_amplifier(true);
 
     play_buffer_len = 0;
+    play_buffer_cap = 0;
     play_status = false;
-    play_buffer = NULL;
     play_sample_rate = SAMPLE_RATE;
+    play_frame = 0;
 
     running = true;
     BaseType_t res = xTaskCreatePinnedToCore(audio_task_entry, "dsp", 4096, NULL, 3, &audio_task_handle, 1);
@@ -131,6 +162,8 @@ bool DSP_Init(void) {
         ESP_LOGE(TAG, "Failed to create audio task");
         running = false;
         bsp_audio_set_amplifier(false);
+        vSemaphoreDelete(buffer_mutex);
+        buffer_mutex = NULL;
         return false;
     }
 
@@ -139,7 +172,11 @@ bool DSP_Init(void) {
 }
 
 void DSP_Play(const uint8* data) {
-    DSP_Stop();
+    xSemaphoreTake(buffer_mutex, portMAX_DELAY);
+    play_buffer_len = 0;
+    play_status = false;
+    play_frame = 0;
+    xSemaphoreGive(buffer_mutex);
 
     // Creative VOC format: skip header (20 bytes), check sound card ID
     data += READ_LE_UINT16(data + 20);
@@ -152,10 +189,13 @@ void DSP_Play(const uint8* data) {
     // Extract sample rate: byte at offset 4 is (256 - rate/1000)
     uint32_t src_rate = 1000000 / (256 - data[4]);
 
-    // Allocate buffer if needed
-    if (play_buffer_len < sample_count) {
+    // Allocate buffer if needed (only when capacity grows).
+    if (sample_count > play_buffer_cap) {
+        xSemaphoreTake(buffer_mutex, portMAX_DELAY);
         free(play_buffer);
         play_buffer = heap_caps_malloc(sample_count, MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT);
+        play_buffer_cap = sample_count;
+        xSemaphoreGive(buffer_mutex);
         if (play_buffer == NULL) {
             ESP_LOGE(TAG, "Failed to allocate %u bytes for audio", sample_count);
             return;
@@ -163,10 +203,13 @@ void DSP_Play(const uint8* data) {
     }
 
     // Copy 8-bit unsigned PCM data (starts at offset 6)
+    xSemaphoreTake(buffer_mutex, portMAX_DELAY);
     memcpy(play_buffer, data + 6, sample_count);
     play_buffer_len = sample_count;
     play_sample_rate = src_rate;
+    play_frame = 0;
     play_status = true;
+    xSemaphoreGive(buffer_mutex);
 
     ESP_LOGD(TAG, "DSP_Play: %u samples at %u Hz", sample_count, src_rate);
 }

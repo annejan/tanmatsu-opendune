@@ -17,6 +17,7 @@ Port of Dune II (Westwood, 1993) to the Tanmatsu badge, using OpenDUNE
 - Crash MCAUSE 0x1b stack protection fault on task 'main' (8KB stack): fixed by running engine in own task with 256KB PSRAM stack (commit 25140bc, same pattern as tanmatsu-duke3d).
 - DSP sound driver (commit 9e0ab6d): DSP_Play() parses VOC format, converts 8-bit unsigned to 16-bit signed ((s-128)<<8), duplicates to both channels, resamples to 22050 Hz. Volume starts at 15 (Amiga session recommendation).
 - USB mouse (commits 0d91e9c, 773ac77): usb_mouse_poll() → relative motion → absolute cursor position (engine g_mouseX/g_mouseY), clamped 0..319/0..199. Mouse buttons: pump calls Input_HandleInput(Mouse_CheckButtons()) directly because engine Mouse_EventHandler ignores buttons under MOUSE_EMUL flag. Not tested on badge.
+- MIDI music: midi_tanmatsu.c is a stub (midi_init returns false). OpenDUNE sends MIDI to OS on PC; Dune II background music needs a synthesizer (like tanmatsu-duke3d's libADLMIDI). Open point for another day.
 - USB mouse start: Input_Tanmatsu_Init() calls usb_mouse_start() (3s delay after boot).
 
 ## Human's answers
