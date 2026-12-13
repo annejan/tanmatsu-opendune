@@ -76,13 +76,22 @@ static void audio_task_entry(void* arg) {
                     bsp_audio_set_amplifier(true);
                 }
                 vTaskDelay(1);  // at least one tick; pdMS_TO_TICKS(2) is 0 at 100 Hz
+            } else if (res == ESP_ERR_TIMEOUT) {
+                // Codec not consuming: block write timed out.
+                static uint32_t timeout_count = 0;
+                if (++timeout_count % 100 == 1) {
+                    ESP_LOGW(TAG, "I2S write timeout %u times", timeout_count);
+                }
+                vTaskDelay(pdMS_TO_TICKS(10));  // give codec time to drain
+                break;
             } else if (res != ESP_OK && written == 0) {
                 ESP_LOGW(TAG, "I2S write failed: 0x%x", res);
                 vTaskDelay(1);
                 break;
+            } else {
+                data += written;
+                remaining -= written;
             }
-            data += written;
-            remaining -= written;
         }
 
         // One sound played to its end: stop.
