@@ -46,51 +46,53 @@ static void audio_task_entry(void* arg) {
     (void)arg;
 
     while (running) {
-        if (!play_status || play_buffer_len == 0) {
-            play_status = false;
-            play_frame = 0;
-            vTaskDelay(pdMS_TO_TICKS(10));
-            continue;
-        }
-
-        // Take mutex around the loop that fills one block.
+        // Fill one block: 8-bit unsigned → 16-bit stereo, resample to SAMPLE_RATE.
         xSemaphoreTake(buffer_mutex, portMAX_DELAY);
-
-        // Convert 8-bit unsigned to 16-bit stereo, resample to SAMPLE_RATE
-        uint32_t resample_ratio = (play_sample_rate * 65536) / SAMPLE_RATE;  // 16.16 fixed point
-        
+        uint32_t resample_ratio = (play_sample_rate * 65536) / SAMPLE_RATE;
         for (uint32_t i = 0; i < BLOCK_FRAMES; i++) {
-            // Resample: determine which source sample to read
             uint32_t src_pos = (play_frame * resample_ratio) >> 16;
-            if (src_pos < play_buffer_len) {
+            if (play_status && play_buffer_len > 0 && src_pos < play_buffer_len) {
                 uint8_t sample = play_buffer[src_pos];
-                int16_t s16 = ((int16_t)sample - 128) << 8;  // 8-bit unsigned to 16-bit signed
-                block[i * 2] = s16;      // Left channel
-                block[i * 2 + 1] = s16; // Right channel
+                int16_t s16 = ((int16_t)sample - 128) << 8;
+                block[i * 2] = s16;
+                block[i * 2 + 1] = s16;
             } else {
                 block[i * 2] = 0;
                 block[i * 2 + 1] = 0;
             }
             play_frame++;
         }
-
         xSemaphoreGive(buffer_mutex);
 
-        size_t written = 0;
-        esp_err_t res = i2s_channel_write(i2s_handle, block, sizeof(block), &written, pdMS_TO_TICKS(100));
-        if (res != ESP_OK) {
-            ESP_LOGW(TAG, "I2S write failed: %s", esp_err_to_name(res));
-            // If the channel is broken, stop playing to avoid a spam loop.
+        // Write ALL of the block; codec clock runs this task.
+        const int16_t *data = block;
+        size_t remaining = sizeof(block);
+        while (remaining > 0 && running) {
+            size_t written = 0;
+            esp_err_t res = i2s_channel_write(i2s_handle, data, remaining, &written, pdMS_TO_TICKS(100));
+            if (res == ESP_ERR_INVALID_STATE) {
+                // Something disabled the channel under us; bring it back.
+                if (i2s_channel_enable(i2s_handle) == ESP_OK) {
+                    bsp_audio_set_amplifier(true);
+                }
+                vTaskDelay(1);  // at least one tick; pdMS_TO_TICKS(2) is 0 at 100 Hz
+            } else if (res != ESP_OK && written == 0) {
+                ESP_LOGW(TAG, "I2S write failed: 0x%x", res);
+                vTaskDelay(1);
+                break;
+            }
+            data += written;
+            remaining -= written;
+        }
+
+        // One sound played to its end: stop.
+        xSemaphoreTake(buffer_mutex, portMAX_DELAY);
+        if (play_status && play_frame * ((play_sample_rate * 65536) / SAMPLE_RATE) / 65536 >= play_buffer_len) {
             play_status = false;
             play_frame = 0;
-            vTaskDelay(pdMS_TO_TICKS(500));
-        } else {
-            // If we've read past the end, stop.
-            if (play_frame * (play_sample_rate * 65536 / SAMPLE_RATE) / 65536 >= play_buffer_len) {
-                play_status = false;
-                play_frame = 0;
-            }
+            ESP_LOGI(TAG, "Sound finished");
         }
+        xSemaphoreGive(buffer_mutex);
     }
 }
 
@@ -135,14 +137,17 @@ bool DSP_Init(void) {
 
     // The BSP brings the codec up at 44100 Hz already. Say so anyway in case
     // that default moves; the clock can only change while the channel is off.
-    if (i2s_channel_disable(i2s_handle) == ESP_OK) {
+    esp_err_t dis = i2s_channel_disable(i2s_handle);
+    ESP_LOGI(TAG, "i2s_channel_disable: 0x%x", dis);
+    if (dis == ESP_OK) {
         err = bsp_audio_set_rate(SAMPLE_RATE);
         if (err != ESP_OK) {
-            ESP_LOGW(TAG, "Failed to set the sample rate: %s", esp_err_to_name(err));
+            ESP_LOGW(TAG, "Failed to set the sample rate: 0x%x", err);
         }
         err = i2s_channel_enable(i2s_handle);
+        ESP_LOGI(TAG, "i2s_channel_enable: 0x%x", err);
         if (err != ESP_OK) {
-            ESP_LOGE(TAG, "Failed to re-enable the I2S channel: %s", esp_err_to_name(err));
+            ESP_LOGE(TAG, "Failed to re-enable the I2S channel: 0x%x", err);
             vSemaphoreDelete(buffer_mutex);
             buffer_mutex = NULL;
             return false;
