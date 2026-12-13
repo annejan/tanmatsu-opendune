@@ -30,9 +30,43 @@
 // BSP queue has 32 places (badge_bsp_input.c); a key press can be three events.
 #define QUEUE_TIMEOUT_MS 0  // Non-blocking drain.
 
+static const char *TAG = "Input";
+
+#ifndef INPUT_TANMATSU_RELEASE
+// Unattended test: autorun.txt controls how long the app runs.
+static bool autorun_read(char *what, size_t size, unsigned *seconds) {
+    FILE *f = fopen("/sd/opendune/autorun.txt", "r");
+    if (f == NULL) return false;
+    char line[32] = "";
+    bool ok = fgets(what, size, f) != NULL;
+    if (ok) what[strcspn(what, "\r\n")] = '\0';
+    if (!ok || fgets(line, sizeof(line), f) == NULL || sscanf(line, "%u", seconds) != 1) *seconds = 0;
+    fclose(f);
+    remove("/sd/opendune/autorun-done.txt");
+    rename("/sd/opendune/autorun.txt", "/sd/opendune/autorun-done.txt");  // before the run: no crash loop
+    if (ok) ESP_LOGI(TAG, "AUTORUN start: %s, %u s", what, *seconds);
+    return ok && what[0] != '\0';
+}
+
+static bool autorun_active = false;
+static unsigned autorun_seconds = 0;
+static TickType_t autorun_start_ticks = 0;
+#endif
+
 void Input_Tanmatsu_Init(void) {
 	Input_Flags_SetBits(INPUT_FLAG_MOUSE_EMUL);
 	usb_mouse_start();
+
+#ifndef INPUT_TANMATSU_RELEASE
+	char what[32] = "";
+	unsigned seconds = 0;
+	if (autorun_read(what, sizeof(what), &seconds)) {
+		autorun_active = true;
+		autorun_seconds = seconds;
+		autorun_start_ticks = xTaskGetTickCount();
+		ESP_LOGI(TAG, "AUTORUN armed for %u seconds", seconds);
+	}
+#endif
 }
 
 void Input_Tanmatsu_Pump(void) {
@@ -110,4 +144,16 @@ void Input_Tanmatsu_Pump(void) {
 		}
 		// KEYBOARD (ascii) events: ignore (games read SCANCODE only).
 	}
+
+#ifndef INPUT_TANMATSU_RELEASE
+	// Unattended test: exit after autorun_seconds.
+	if (autorun_active) {
+		TickType_t now = xTaskGetTickCount();
+		if ((now - autorun_start_ticks) >= pdMS_TO_TICKS(autorun_seconds * 1000)) {
+			ESP_LOGI(TAG, "AUTORUN done");
+			bsp_device_restart_to_launcher();
+			while (1) { vTaskDelay(pdMS_TO_TICKS(1000)); }
+		}
+	}
+#endif
 }
