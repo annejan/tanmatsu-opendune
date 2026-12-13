@@ -30,8 +30,6 @@
 // BSP queue has 32 places (badge_bsp_input.c); a key press can be three events.
 #define QUEUE_TIMEOUT_MS 0  // Non-blocking drain.
 
-static int cursor_x = 160, cursor_y = 100;  // Center of 320x200 screen.
-
 void Input_Tanmatsu_Init(void) {
 	Input_Flags_SetBits(INPUT_FLAG_MOUSE_EMUL);
 	usb_mouse_start();
@@ -41,16 +39,27 @@ void Input_Tanmatsu_Pump(void) {
 	// USB mouse: relative motion → absolute cursor position, then engine event.
 	usb_mouse_t mouse = {0};
 	if (usb_mouse_poll(&mouse)) {
-		cursor_x += mouse.dx;
-		cursor_y += mouse.dy;
-		// Clamp to 320x200 (Dune II screen).
-		if (cursor_x < 0) cursor_x = 0;
-		if (cursor_x > 319) cursor_x = 319;
-		if (cursor_y < 0) cursor_y = 0;
-		if (cursor_y > 199) cursor_y = 199;
-		bool left = (mouse.buttons & 0x01) != 0;
-		bool right = (mouse.buttons & 0x02) != 0;
-		Mouse_EventHandler(cursor_x, cursor_y, left, right);
+		// Do nothing when nothing moved and no buttons changed.
+		if (mouse.dx != 0 || mouse.dy != 0) {
+			int x = g_mouseX + mouse.dx;
+			int y = g_mouseY + mouse.dy;
+			// Clamp to 320x200 (Dune II screen).
+			if (x < 0) x = 0;
+			if (x > 319) x = 319;
+			if (y < 0) y = 0;
+			if (y > 199) y = 199;
+			bool left = (mouse.buttons & 0x01) != 0;
+			bool right = (mouse.buttons & 0x02) != 0;
+			Mouse_EventHandler(x, y, left, right);
+		}
+		// Mouse buttons with MOUSE_EMUL flag: engine only handles buttons
+		// when flag is NOT set, so we call Input_HandleInput ourselves.
+		if (mouse.buttons & 0x03) {
+			uint16_t input = Mouse_CheckButtons(mouse.buttons & 0x03);
+			if (input != 0x2D) {  // 0x2D = "no change"
+				Input_HandleInput(input);
+			}
+		}
 	}
 
 	QueueHandle_t queue = NULL;
