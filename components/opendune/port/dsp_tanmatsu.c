@@ -49,7 +49,6 @@ static void audio_task_entry(void* arg) {
         if (!play_status || play_buffer_len == 0) {
             play_status = false;
             play_frame = 0;
-            memset(block, 0, sizeof(block));
             vTaskDelay(pdMS_TO_TICKS(10));
             continue;
         }
