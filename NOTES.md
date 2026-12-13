@@ -13,7 +13,9 @@ Port of Dune II (Westwood, 1993) to the Tanmatsu badge, using OpenDUNE
 - Root cause of "engine returned 1": g_personal_data_dir = "." (file.c:557-564, HOME unset) → dune.cfg path "./dune.cfg" → CWD "/" → no FS → Config_Write fails → return 1.
 - Fix applied: setenv("HOME", "/sd/opendune", 1) in main.c before engine → engine uses absolute paths (/sd/opendune/.config/opendune). chdir kept as harmless diagnostic.
 - Build 3 now: File_Init passes, Config_Write passes, video comes up ("Video up: 320x200 L8"), then crash MCAUSE 0x1b (store/amoan misaligned). Light blue blinks + black screen on panel.
-- Next: get crash.log (badge held by Amiga again; need badge_claim), then decode MCAUSE 0x1b source (likely unaligned access in video blit or PAK read).
+- Crashlog caught it: "Stack protection fault on core 0 in task 'main'". Main task stack = 8192 bytes (sdkconfig_tanmatsu:2406). Engine main + video init + PPA call stack overflow.
+- Fix applied: CONFIG_ESP_MAIN_TASK_STACK_SIZE=16384 in sdkconfig_tanmatsu. Built, waiting for badge to test.
+- Next: test with 16KB stack; if still crashes, check video_tanmatsu.c for large stack allocations or unaligned access in PPA blit.
 
 ## Human's answers
 
