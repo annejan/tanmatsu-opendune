@@ -27,6 +27,117 @@ Port of Dune II (Westwood, 1993) to the Tanmatsu badge, using OpenDUNE
   SDL2 engine). Scaffold taken from it: components/<engine>/ shim + port,
   main/ with crash log, sdlog, usb mouse.
 
+## Build 2 design
+
+Verified facts (file:line). Do not re-read sources for these; read NOTES.md
+first after every compaction.
+
+- Click MUST be press+release pair. Press-only leaves button "pressed" in
+  s_activeInputMap forever; the loop `while (Input_Test(0x41)...) sleepIdle()`
+  at widget_click.c:1358 never ends. Press 0x41 → widget sees 0x0100;
+  release 0x41|0x800=0x841 → widget sees 0x0400 (widget.c:286-300).
+- Click in input history = 0x41/0x42 entry followed by X and Y as the next
+  two entries; Input_ReadHistory (input.c) consumes them.
+- Upstream never sets MOUSE_EMUL: only a TODO at opendune.c:1341. This port
+  is the first user of that path. Port sets Input_Flags_SetBits(MOUSE_EMUL)
+  before engine main; GameLoop_Main (opendune.c:922-926) never touches it,
+  so it survives.
+- SDL is used in opendune.c, video/video_sdl2.c, audio/dsp_sdl.c,
+  os/thread_sdl.c and timer.c. Those five are replaced or excluded:
+  opendune.c compiled with -Dmain=od_engine_main (only file with main());
+  timer.c replaced by port/timer_tanmatsu.c; video/input/audio provided by
+  port drivers; thread_sdl.c excluded (check what uses it).
+- exit interception: engine calls exit(0) as its NORMAL quit path
+  (opendune.c:306,322,1556; gui.c:2799; cutscene.c:432). Use
+  -Wl,--wrap=exit; __wrap_exit in main.c logs + bsp_device_restart_to_launcher.
+  Add --wrap=exit to opendune component link options alongside
+  --wrap=esp_panic_handler.
+- Input value bit layout: 0x100 SHIFT, 0x200 CTRL, 0x400 ALT, 0x800 release.
+  MOUSE_EMUL block in Input_HandleInput gated on ALT not pressed.
+- BSP scancode enum == AT scancodes for plain keys (ESC=0x01 … SPACE=0x39,
+  KP0=0x52, KPDOT=0x53); ESCAPED_* are 0xe0XX (arrows 0xe048/4b/4d/50).
+  BSP release encoding = scancode|0x80, exactly what Input_EventHandler wants.
+- Plain scancode path: s_keyTranslate (input.c) maps AT make → Dune code;
+  verified space 0x39→0x3d, KP0 0x52→0x63, KPDOT 0x53→0x68, arrows
+  0x48/4b/4d/50→0x60/5c/66/62. Extended path (0xE0 prefix event):
+  s_translateExtendedMap→s_translateMap→s_translateTo; arrows/modifiers land
+  on same Dune codes. Unknown 0xE0 make codes dropped (input.c: `if (i==16)
+  return`), so ESCAPED_VOLUME_* auto-dropped.
+- Pump conversion: plain scancode events pass through as-is; ESCAPED (≥0xe000)
+  → Input_EventHandler(0xE0) + Input_EventHandler(low byte | release bit).
+  Pump runs on engine thread inside Video_Tick → call Input_EventHandler
+  directly, no injection needed.
+- MOUSE_EMUL consequence: arrows/numpad 0x5B-0x5D/0x60-0x62/0x65-0x67 move
+  g_mouseX/Y ±1 (SHIFT ±16 via RSHIFT, CTRL absolute 9-position jump).
+  Mouse_EventHandler does NOT feed Input_HandleInput under MOUSE_EMUL, so
+  clicks must go through the scancode path. Under MOUSE_EMUL 0x63→left click,
+  0x68→right click unconditionally.
+- Badge space: NAV events SPACE_L/M/R individually plus OR'd 0x39 scancode
+  events. Decision: pump swallows BSP 0x39 scancode events; SPACE_L/M press →
+  Input_EventHandler(0x52) → left click; SPACE_R → Input_EventHandler(0x53)
+  → right click. Make+release pairs (see click rule above).
+- Badge arrows: emit ESCAPED_GREY_* scancodes AND NAV events; pump uses
+  scancode path only (no double handling). SHIFT+arrow fast movement works
+  naturally (badge RIGHTSHIFT 0x36 → 0x39 RSHIFT → 0x100 bit).
+- BSP key_repeat_thread is commented out (badge_bsp_input.c ~:447): port must
+  synthesize arrow hold-repeat, ~15-20 Hz, tune in playtest.
+- Volume nav events → bsp_audio_set_volume. POWER_BUTTON action →
+  bsp_device_restart_to_launcher. KEYBOARD (ascii text) events ignored.
+- Engine main() at opendune.c:1245: Load_IniFile → File_Init →
+  Config_Read("dune.cfg") → Input_Init → Drivers_All_Init → OpenDune_Init
+  (:1147, Video_Init at :1163) → GameLoop_Main → PrepareEnd. Port chdirs to
+  /sd/opendune before calling it; inifile.c writes dune.cfg to CWD.
+- Timer wiring: OpenDune_Init registers Timer_Add(Timer_Tick, 1000000/60,
+  false) + Timer_Add(Video_Tick, 1000000/frame_rate, true)
+  (opendune.c:1168-1169). Both fire on engine thread via
+  SleepAndProcessBackgroundTasks → Timer_InterruptRun. Single-threaded input.
+- port/timer_tanmatsu.c replicates opendune/src/timer.c exactly: TimerNode
+  {usec_left,usec_delay,callback,callonce} realloc list, Timer_InterruptRun
+  (static timerLock, usec_delta=(new_time-s_timerLastTime)*1000, catch-up
+  loops, callonce handling), five volatile g_timer* globals, s_timerSpeed=
+  1000000/120, Timer_GetTime=ms clock (gettimeofday), Timer_Tick increments
+  GUI/GAME/Input/Sleep + decrements Timeout, Timer_SetTimer, Timer_Sleep
+  busy-waits sleepIdle(). Exclude opendune/src/timer.c.
+- sleepIdle() macro = SleepAndProcessBackgroundTasks (os/sleep.h). Upstream
+  POSIX version blocks on pause()/SIGALRM; port replaces with a counting
+  semaphore woken by esp_timer periodic alarm at 8333 µs; engine task blocks
+  on it, then runs Timer_InterruptRun(0), then (1) if re-triggered. All
+  timer callbacks run on the engine thread.
+- port/video_tanmatsu.c implements video.h exactly: Video_Init(magnification,
+  filter), Video_Uninit, Video_Tick, Video_SetPalette(void*,from,length),
+  Video_Mouse_SetPosition/SetRegion no-ops, Video_SetOffset(uint16) —
+  explosion.c screen shake, wrap-copy; Video_GetFrameBuffer(uint16 size) →
+  L8 320x200 (SCREEN_0=64000 bytes). Video_SetPalette: 3-byte 6-bit VGA
+  triples → 256 ARGB8888 via (v*0x41)>>4 per channel, alpha 0xFF.
+  Video_Tick pumps input + presents via display_present_l8_async (port
+  display.c converts L8→RGB565 on core-1 present task).
+- Video picture: engine picture 320x200 L8; panel 480x800 portrait DPI, BSP
+  default rotation 270, RGB565, 2 FBs. display_present_l8_async handles
+  scale/rotate/flip. Decide copy-each-tick vs present-direct during playtest.
+- Build 2 audio: engine dsp_none.c (silent) + midi_none.c. No port DSP this
+  build (human instruction 2026-12-11). Music silent (ini mt32midi=0).
+  Build 3 item: U8 mono VOC → S16 stereo resample → I2S (model:
+  tanmatsu-redalert components/vanillaconquer/port/audio.c: task core 1
+  priority 10, 512-frame blocks, i2s_channel_write loop + INVALID_STATE
+  recovery, bsp_audio_set_amplifier(true), bsp_audio_set_volume).
+- source.list non-SDL branch needs: audio/midi_none.c,
+  crashlog/crashlog_none.c, os/error.c, os/readdir.c, video/video_fps.c.
+  Exclude: src/timer.c, audio/dsp_none.c→NO, include it (build 2 silent
+  audio), hqx*/scale*, video backends, crashlog/crashlog.c, os/thread_sdl.c.
+  Verify the full list against source.list when writing CMake.
+- Engine TUs include no ESP-IDF headers → no bool collision inside engine
+  TUs. types.h typedefs bool as unsigned char when not already defined;
+  include types.h first in port files that mimic engine structs.
+- Error/Warning (os/error.c) are vfprintf(stderr); main.c redirects stderr to
+  an SD file. os/readdir.c uses dirent.h/sys/stat.h (picolibc/VFS ok).
+- DUNE_DATA_DIR is compile-time define (file.c:33-46) →
+  target_compile_definitions with quoted string. g_personal_data_dir=".".
+- Engine sources: -fsigned-char (ARM char is unsigned by default; engine
+  code assumes signed char for BIT_S8=int32 under GCC anyway, but ASCII
+  tables use plain char). Force-included prefix header for DUNE_DATA_DIR.
+- History: 128 entries; Input_History_Add fails when full; engine GameLoop
+  polls Input_IsInputAvailable / Input_Wait() & 0x8FF each tick.
+
 ## Badge protocol
 
 - Badge plugged in + claimed (2026-12-10). No other session shares it yet.
