@@ -33,7 +33,13 @@
 // Engine main, renamed by -Dmain=od_engine_main in components/opendune/CMakeLists.txt.
 extern int od_engine_main(int argc, char** argv);
 
+static void engine_task(void* arg);
+
 static char const TAG[] = "main";
+
+// The engine puts whole save games and large C89 locals on the stack (a 1992 DOS engine).
+// The stack lives in PSRAM, like the sibling ports (tanmatsu-duke3d, tanmatsu-redalert).
+#define GAME_STACK_SIZE (256 * 1024)
 
 // Draws a screen with a title, a message and a footer. Only used before the
 // engine owns the display.
@@ -225,6 +231,26 @@ void app_main(void) {
     ESP_LOGI(TAG, "Starting OpenDUNE engine");
     boot_marker("before engine");
     Input_Tanmatsu_Init();
+    // The engine runs in its own task with a 256 KB stack in PSRAM (same as
+    // tanmatsu-duke3d): a 1992 DOS engine with large C89 locals can overflow
+    // the 8 KB main task stack.
+    BaseType_t game_res = xTaskCreatePinnedToCoreWithCaps(
+        engine_task, "opendune", GAME_STACK_SIZE, NULL, 5, NULL, 0, MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT);
+    if (game_res != pdPASS) {
+        ESP_LOGE(TAG, "Could not start the engine task");
+        boot_marker("engine task create FAILED");
+        fatal_message("Out of memory: cannot start the engine.");
+        return;
+    }
+    // Wait forever: the engine task runs the game; when it returns, it restarts
+    // the badge itself (see engine_task).
+    for (;;) {
+        vTaskDelay(pdMS_TO_TICKS(10000));
+    }
+}
+
+// Runs the engine in its own task with a big stack.
+static void engine_task(void* arg) {
     int engine_ret = od_engine_main(0, NULL);
     char retbuf[48];
     snprintf(retbuf, sizeof(retbuf), "engine returned %d", engine_ret);
