@@ -40,7 +40,7 @@ set(OD_ENGINE_SRCS
 	${OD_ENGINE_SRC}/unit.c
 	${OD_ENGINE_SRC}/wsa.c
 	${OD_ENGINE_SRC}/audio/driver.c
-	${OD_ENGINE_SRC}/audio/dsp_none.c
+	${CMAKE_CURRENT_LIST_DIR}/port/dsp_tanmatsu.c
 	${OD_ENGINE_SRC}/audio/midi_none.c
 	${OD_ENGINE_SRC}/audio/mt32mpu.c
 	${OD_ENGINE_SRC}/audio/sound.c
