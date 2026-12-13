@@ -7,15 +7,17 @@ Port of Dune II (Westwood, 1993) to the Tanmatsu badge, using OpenDUNE
 
 - Amiga session keeps re-claiming badge mid-debug; user says it's mine when free.
 
-## Build 3 progress (chdir ENOSYS fixed, now crash after video up)
+## Build 4 progress (sound + USB mouse)
 
+- **Proven (2026-12-13 23:51-23:57):** intro runs (Arrakis planet, Westwood/Virgin logos), main menu appears ("DUNE II The Battle for Arrakis", grey box: "Play a Game" red selected, "Replay Introduction", "Exit Game"). White arrow cursor visible. No key press, intro reached end by itself. Picture on right-hand part of panel, no tearing seen.
+- **Not tested on badge:** sound (writes zeros), USB mouse (nobody moved one), any key press, anything after the menu.
 - ESP-IDF 5.1.2 newlib: chdir() = stub, errno ENOSYS (realpath.c:120-125), getcwd() always "/". CWD permanently "/". chdir never works.
 - Root cause of "engine returned 1": g_personal_data_dir = "." (file.c:557-564, HOME unset) → dune.cfg path "./dune.cfg" → CWD "/" → no FS → Config_Write fails → return 1.
 - Fix applied: setenv("HOME", "/sd/opendune", 1) in main.c before engine → engine uses absolute paths (/sd/opendune/.config/opendune). chdir kept as harmless diagnostic.
-- Build 3 now: File_Init passes, Config_Write passes, video comes up ("Video up: 320x200 L8"), then crash MCAUSE 0x1b (store/amoan misaligned). Light blue blinks + black screen on panel.
-- Crashlog caught it: "Stack protection fault on core 0 in task 'main'". Main task stack = 8192 bytes (sdkconfig_tanmatsu:2406). Engine main + video init + PPA call stack overflow.
-- Fix applied: CONFIG_ESP_MAIN_TASK_STACK_SIZE=16384 in sdkconfig_tanmatsu. Built, waiting for badge to test.
-- Next: test with 16KB stack; if still crashes, check video_tanmatsu.c for large stack allocations or unaligned access in PPA blit.
+- Crash MCAUSE 0x1b stack protection fault on task 'main' (8KB stack): fixed by running engine in own task with 256KB PSRAM stack (commit 25140bc, same pattern as tanmatsu-duke3d).
+- DSP sound driver (commit 9e0ab6d): DSP_Play() parses VOC format, converts 8-bit unsigned to 16-bit signed ((s-128)<<8), duplicates to both channels, resamples to 22050 Hz. Volume starts at 15 (Amiga session recommendation).
+- USB mouse (commits 0d91e9c, 773ac77): usb_mouse_poll() → relative motion → absolute cursor position (engine g_mouseX/g_mouseY), clamped 0..319/0..199. Mouse buttons: pump calls Input_HandleInput(Mouse_CheckButtons()) directly because engine Mouse_EventHandler ignores buttons under MOUSE_EMUL flag. Not tested on badge.
+- USB mouse start: Input_Tanmatsu_Init() calls usb_mouse_start() (3s delay after boot).
 
 ## Human's answers
 
