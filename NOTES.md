@@ -3,6 +3,10 @@
 Port of Dune II (Westwood, 1993) to the Tanmatsu badge, using OpenDUNE
 (GPL-2.0, C89 + SDL2) as the engine.
 
+## Questions for the human
+
+- (none yet)
+
 ## Human's answers
 
 - Engine confirmed: OpenDUNE. Badge plugged in + claimed (2026-12-10).
