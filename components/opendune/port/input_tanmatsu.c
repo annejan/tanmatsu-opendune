@@ -1,0 +1,85 @@
+// SPDX-FileCopyrightText: 2026 Anne Jan Brouwer
+// SPDX-License-Identifier: GPL-3.0-or-later
+//
+// Input pump for the Tanmatsu badge: drain the BSP queue into the engine's
+// Input_EventHandler. Design in NOTES.md "Build 3 input pump".
+//
+// - SCANCODE events only (games read them; KEYBOARD ascii events ignored).
+// - BSP release encoding scancode|0x80 matches engine expectation.
+// - ESCAPED scancodes (0xE0 prefix): split into 0xE0 then lowbyte.
+// - Space keys: NAV SPACE_L/M/R → synthetic left/right click pairs.
+// - Arrows: pump uses scancode path only (BSP sends duplicate NAV events);
+//   port must synthesize hold-repeat at ~15-20 Hz (BSP repeat thread disabled).
+
+#include <stdbool.h>  // First, so `bool` is _Bool; engine types.h typedef skipped.
+#include <stdint.h>
+#include <stdio.h>
+
+#include "types.h"  // Engine typedefs: uint8, uint16, uint32, bool.
+#include "../../../opendune/src/input/input.h"  // Engine input API.
+
+#include "bsp/audio.h"
+#include "bsp/device.h"
+#include "bsp/input.h"
+#include "esp_log.h"
+#include "freertos/FreeRTOS.h"
+#include "freertos/queue.h"
+
+// BSP queue has 32 places (badge_bsp_input.c); a key press can be three events.
+#define QUEUE_TIMEOUT_MS 0  // Non-blocking drain.
+
+void Input_Tanmatsu_Init(void) {
+	Input_Flags_SetBits(INPUT_FLAG_MOUSE_EMUL);
+}
+
+void Input_Tanmatsu_Pump(void) {
+	QueueHandle_t queue = NULL;
+	if (bsp_input_get_queue(&queue) != ESP_OK || queue == NULL) {
+		return;
+	}
+
+	bsp_input_event_t event;
+	while (xQueueReceive(queue, &event, QUEUE_TIMEOUT_MS) == pdTRUE) {
+		if (event.type == INPUT_EVENT_TYPE_SCANCODE) {
+			uint32_t sc = event.args_scancode.scancode;
+			uint8_t release_bit = ((sc & BSP_INPUT_SCANCODE_RELEASE_MODIFIER) ? 0x80 : 0x00);
+			uint32_t sc_low = sc & 0x7F;  // Clear release bit for low byte.
+
+			// ESCAPED scancodes (0xE0 prefix): arrow keys 0xE048/4B/4D/50.
+			if ((sc & 0xFF00) == 0xE000) {
+				Input_EventHandler(0xE0);  // Escape code.
+				Input_EventHandler((uint8_t)(sc_low | release_bit));
+			} else {
+				Input_EventHandler((uint8_t)(sc_low | release_bit));
+			}
+		}
+		// NAVIGATION events: ignore arrows (SCONCODE path handles them);
+		// volume, space, power handled below.
+		else if (event.type == INPUT_EVENT_TYPE_NAVIGATION) {
+			if (event.args_navigation.key == BSP_INPUT_NAVIGATION_KEY_VOLUME_UP) {
+				float vol = 1.0f;
+				bsp_audio_get_volume(&vol);
+				vol += 0.1f;
+				if (vol > 1.0f) vol = 1.0f;
+				bsp_audio_set_volume(vol);
+			} else if (event.args_navigation.key == BSP_INPUT_NAVIGATION_KEY_VOLUME_DOWN) {
+				float vol = 1.0f;
+				bsp_audio_get_volume(&vol);
+				vol -= 0.1f;
+				if (vol < 0.0f) vol = 0.0f;
+				bsp_audio_set_volume(vol);
+			} else if (event.args_navigation.key == BSP_INPUT_NAVIGATION_KEY_SPACE_L && event.args_navigation.state) {
+				Input_EventHandler(0x52);  // KP0 press → left click under MOUSE_EMUL.
+				Input_EventHandler(0x52 | 0x80);  // KP0 release.
+			} else if (event.args_navigation.key == BSP_INPUT_NAVIGATION_KEY_SPACE_R && event.args_navigation.state) {
+				Input_EventHandler(0x53);  // KPDOT press → right click under MOUSE_EMUL.
+				Input_EventHandler(0x53 | 0x80);  // KPDOT release.
+			}
+		} else if (event.type == INPUT_EVENT_TYPE_ACTION) {
+			if (event.args_action.type == BSP_INPUT_ACTION_TYPE_POWER_BUTTON && event.args_action.state) {
+				bsp_device_restart_to_launcher();
+			}
+		}
+		// KEYBOARD (ascii) events: ignore (games read SCANCODE only).
+	}
+}

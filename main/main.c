@@ -8,11 +8,13 @@
 
 #include <stdio.h>
 #include <sys/stat.h>
+#include <unistd.h>
 #include "bsp/device.h"
 #include "bsp/display.h"
 #include "bsp/input.h"
 #include "bsp/power.h"
 #include "bsp/storage.h"
+#include "input_tanmatsu.h"
 #include "od_crashlog.h"
 #include "esp_heap_caps.h"
 #include "esp_log.h"
@@ -25,6 +27,9 @@
 #include "pax_gfx.h"
 #include "pax_text.h"
 #include "sdlog.h"
+
+// Engine main, renamed by -Dmain=od_engine_main in components/opendune/CMakeLists.txt.
+extern int od_engine_main(int argc, char** argv);
 
 static char const TAG[] = "main";
 
@@ -185,5 +190,20 @@ void app_main(void) {
 
     xTaskCreatePinnedToCore(heartbeat_task, "heartbeat", 3072, NULL, 1, NULL, 0);
 
-    fatal_message("Build 1 done: the log, the crash record and the heartbeat\nall work.");
+    // The engine reads opendune.ini and writes dune.cfg in CWD (opendune.c:1304,1327).
+    if (chdir(OD_DATA_DIR) != 0) {
+        ESP_LOGE(TAG, "chdir %s failed", OD_DATA_DIR);
+    }
+
+    ESP_LOGI(TAG, "Starting OpenDUNE engine");
+    Input_Tanmatsu_Init();
+    od_engine_main(0, NULL);
+    ESP_LOGE(TAG, "Engine returned unexpectedly");
+    bsp_device_restart_to_launcher();
+}
+
+void __wrap_exit(int status) {
+    ESP_LOGW(TAG, "Engine exit called with status %d, restarting to launcher", status);
+    bsp_device_restart_to_launcher();
+    for (;;) {}  // Never returns; bsp_device_restart_to_launcher resets.
 }

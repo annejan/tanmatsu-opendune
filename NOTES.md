@@ -181,6 +181,32 @@ first after every compaction.
   Input_IsInputAvailable/Input_Wait/Input_Test. Flags: KEY_RELEASE=0x800,
   MOUSE_EMUL=0x1000, KBD_MOUSE_CLK=0x2000.
 
+## Build 3 input pump
+
+- Input pump = scancode only: BSP SCANCODE events, release = 0x80 bit; KEYBOARD
+  (ascii) events ignored. Engine Input_EventHandler(uint8) takes the low byte.
+- 0xE0 prefix trap: arrow scancodes 0xE048/4B/4D/50 do not fit uint8. Keep
+  scancode uint32_t; test (sc & 0xFF00) == 0xE000; split into 0xE0 then lowbyte.
+- Badge sends duplicate NAV events for arrows/space (badge_bsp_input.c:275-283);
+  pump uses SCANCODE path only, ignores NAV arrows.
+- Three space keys share one 0x39 scancode (badge_bsp_input.c:341-343) but also
+  send NAV SPACE_L/M/R individually: pump swallows 0x39 scancode, synthesizes
+  0x52 (left click) / 0x53 (right click) press+release pairs from NAV events.
+- BSP key_repeat_thread commented out (badge_bsp_input.c ~:447): pump must
+  synthesize arrow hold-repeat itself, ~15-20 Hz, one repeat per pump call.
+  Arrow keys arrive as ESCAPED_GREY_* scancodes 0xE048/4B/4D/50 (badge_bsp_input.c:247-262).
+  Do NOT pass these as uint8: keep scancode uint32_t, test (sc & 0xFF00)==0xE000.
+- ESCAPED scancodes (≥0xE000) split at pump: Input_EventHandler(0xE0) then
+  Input_EventHandler(lowbyte | release_bit). Engine extended path drops unknown
+  codes (input.c:202 `if (i==16) return`), so ESCAPED_VOLUME_* auto-dropped.
+- Volume keys (0xE02E/0xE030) auto-dropped by engine; pump handles NAV VOLUME_UP/DOWN
+  via bsp_audio_set_volume. Power button via ACTION POWER_BUTTON → restart_to_launcher.
+- Engine drops key-release history entries (input.c:532-535) but s_activeInputMap
+  still tracks (input.c:542-543), so modifier state survives for pump-fed keys.
+- MOUSE_EMUL (0x1000) set by port via Input_Flags_SetBits; engine GameLoop_Main
+  (opendune.c:922-926) never clears it. Under MOUSE_EMUL numpad 0x5B-0x67 moves
+  g_mouseX/Y; 0x63 left click, 0x68 right click (input.c:428-439).
+
 ## Badge protocol
 
 - Badge plugged in + claimed (2026-12-10). No other session shares it yet.

@@ -39,6 +39,7 @@
  * an include dir (its src/string.h would shadow the system <string.h>). */
 #include "../../../opendune/src/video/video.h"  // Engine video.h, the API to implement.
 #include "display.h"
+#include "input_tanmatsu.h"
 
 #include "esp_log.h"
 
@@ -97,6 +98,11 @@ void Video_Tick(void)
 	if (!s_initialized) {
 		return;
 	}
+
+	// Pump badge input into the engine before presenting. Single-threaded:
+	// Video_Tick runs on the engine thread via the timer, and Input_EventHandler
+	// is called directly (no injection layer). See NOTES.md "Build 3 input pump".
+	Input_Tanmatsu_Pump();
 
 	// Synchronous present: wait until the PPA has read the frame buffer
 	// before the engine renders the next frame into it.

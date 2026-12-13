@@ -105,9 +105,9 @@ idf_component_register(
 		port/sdlog.c
 		port/od_crashlog.c
 		port/od_rev.c
-		port/od_stubs.c
 		port/display.c
 		port/video_tanmatsu.c
+		port/input_tanmatsu.c
 		port/timer_tanmatsu.c
 		${OD_ENGINE_SRCS}
 	INCLUDE_DIRS
