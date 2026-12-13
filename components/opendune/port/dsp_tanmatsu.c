@@ -80,13 +80,16 @@ static void audio_task_entry(void* arg) {
         esp_err_t res = i2s_channel_write(i2s_handle, block, sizeof(block), &written, pdMS_TO_TICKS(100));
         if (res != ESP_OK) {
             ESP_LOGW(TAG, "I2S write failed: %s", esp_err_to_name(res));
-            vTaskDelay(pdMS_TO_TICKS(50));
-        }
-
-        // If we've read past the end, stop.
-        if (play_frame * (play_sample_rate * 65536 / SAMPLE_RATE) / 65536 >= play_buffer_len) {
+            // If the channel is broken, stop playing to avoid a spam loop.
             play_status = false;
             play_frame = 0;
+            vTaskDelay(pdMS_TO_TICKS(500));
+        } else {
+            // If we've read past the end, stop.
+            if (play_frame * (play_sample_rate * 65536 / SAMPLE_RATE) / 65536 >= play_buffer_len) {
+                play_status = false;
+                play_frame = 0;
+            }
         }
     }
 }
