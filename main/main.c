@@ -6,7 +6,9 @@
 // beats a heartbeat so a hang shows up in the log. The engine arrives in
 // build 2 (components/opendune); upstream stays unmodified.
 
+#include <errno.h>
 #include <stdio.h>
+#include <string.h>
 #include <sys/stat.h>
 #include <unistd.h>
 #include "bsp/device.h"
@@ -111,6 +113,19 @@ static bool file_exists(const char* path) {
     return stat(path, &st) == 0;
 }
 
+// Synchronous marker: writes to the card now, not through the sdlog writer
+// task (which only fsyncs every 2 s; a fast crash loses the file). Tells how
+// far the boot got when the run dies without a log.
+static void boot_marker(const char* step) {
+    FILE* f = fopen(OD_DATA_DIR "/marker.txt", "a");
+    if (f != NULL) {
+        fprintf(f, "%s\n", step);
+        fflush(f);
+        fsync(fileno(f));
+        fclose(f);
+    }
+}
+
 // Beats once every 10 seconds: free heap and the low-water mark. A hang or a
 // leak shows up in the log on the card.
 static void heartbeat_task(void* arg) {
@@ -156,6 +171,8 @@ void app_main(void) {
     }
 
     mkdir(OD_DATA_DIR, 0777);
+    remove(OD_DATA_DIR "/marker.txt");  // fresh per run
+    boot_marker("sd mounted");
 #ifndef OD_RELEASE
     // The P4 has no serial console on the Tanmatsu: keep the log on the card.
     sdlog_start(OD_DATA_DIR "/log.txt", OD_DATA_DIR "/log.old.txt");
@@ -168,7 +185,7 @@ void app_main(void) {
         stderr = engine_log;
     }
 #endif
-    ESP_LOGI(TAG, "OpenDUNE for Tanmatsu starting, build 1 (eyes only)");
+    ESP_LOGI(TAG, "OpenDUNE for Tanmatsu starting, build 3 (input pump)");
 
 #ifndef OD_RELEASE
     // The report of the last crash, if any (crashlog.h).
@@ -190,21 +207,40 @@ void app_main(void) {
 
     xTaskCreatePinnedToCore(heartbeat_task, "heartbeat", 3072, NULL, 1, NULL, 0);
 
-    // The engine reads opendune.ini and writes dune.cfg in CWD (opendune.c:1304,1327).
+    // ESP-IDF 5.1.2's newlib stubs chdir(): errno ENOSYS, CWD stays "/".
+    // The engine derives its personal directory from $HOME (file.c:557-564):
+    // with HOME unset it becomes "." and every write (dune.cfg, save games)
+    // lands in CWD "/" where nothing is mounted, and the engine returns 1.
+    // Point HOME at the data dir instead: the engine then uses absolute paths.
+    if (setenv("HOME", OD_DATA_DIR, 1) != 0) {
+        ESP_LOGE(TAG, "setenv HOME failed: errno %d", errno);
+        boot_marker("setenv HOME FAILED");
+    } else {
+        boot_marker("HOME set");
+    }
     if (chdir(OD_DATA_DIR) != 0) {
-        ESP_LOGE(TAG, "chdir %s failed", OD_DATA_DIR);
+        ESP_LOGW(TAG, "chdir %s not implemented (errno %d); engine uses absolute paths via HOME", OD_DATA_DIR, errno);
     }
 
     ESP_LOGI(TAG, "Starting OpenDUNE engine");
+    boot_marker("before engine");
     Input_Tanmatsu_Init();
-    od_engine_main(0, NULL);
+    int engine_ret = od_engine_main(0, NULL);
+    char retbuf[48];
+    snprintf(retbuf, sizeof(retbuf), "engine returned %d", engine_ret);
+    boot_marker(retbuf);
     ESP_LOGE(TAG, "Engine returned unexpectedly");
+    // Let the sdlog writer task flush before the restart: it needs ~1.2 s.
+    sdlog_sync();
+    vTaskDelay(pdMS_TO_TICKS(2500));
     bsp_device_restart_to_launcher();
 }
 
 void __wrap_exit(int status) {
+    boot_marker("engine exit called");
     ESP_LOGW(TAG, "Engine exit called with status %d", status);
-    // Build 3 debug: show the crash screen instead of restarting to launcher,
-    // so the badge stays in debug mode and we can read the log.
-    fatal_message("Engine exit called");
+    // Build 3 debug: keep the badge in debug mode so we can read the log.
+    for (;;) {
+        vTaskDelay(pdMS_TO_TICKS(1000));
+    }
 }

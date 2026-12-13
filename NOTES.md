@@ -5,7 +5,15 @@ Port of Dune II (Westwood, 1993) to the Tanmatsu badge, using OpenDUNE
 
 ## Questions for the human
 
-- (none yet)
+- Amiga session keeps re-claiming badge mid-debug; user says it's mine when free.
+
+## Build 3 progress (chdir ENOSYS fixed, now crash after video up)
+
+- ESP-IDF 5.1.2 newlib: chdir() = stub, errno ENOSYS (realpath.c:120-125), getcwd() always "/". CWD permanently "/". chdir never works.
+- Root cause of "engine returned 1": g_personal_data_dir = "." (file.c:557-564, HOME unset) → dune.cfg path "./dune.cfg" → CWD "/" → no FS → Config_Write fails → return 1.
+- Fix applied: setenv("HOME", "/sd/opendune", 1) in main.c before engine → engine uses absolute paths (/sd/opendune/.config/opendune). chdir kept as harmless diagnostic.
+- Build 3 now: File_Init passes, Config_Write passes, video comes up ("Video up: 320x200 L8"), then crash MCAUSE 0x1b (store/amoan misaligned). Light blue blinks + black screen on panel.
+- Next: get crash.log (badge held by Amiga again; need badge_claim), then decode MCAUSE 0x1b source (likely unaligned access in video blit or PAK read).
 
 ## Human's answers
 
