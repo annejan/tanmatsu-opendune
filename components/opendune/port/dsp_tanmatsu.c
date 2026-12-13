@@ -12,6 +12,7 @@
 
 #include "types.h"
 #include "../../opendune/src/audio/dsp.h"
+#include "../../opendune/src/os/endian.h"
 
 #include "bsp/audio.h"
 #include "driver/i2s_common.h"
@@ -33,21 +34,42 @@ static int volume = 15;  // Start low; volume keys will change it.
 static uint8_t *play_buffer = NULL;
 static volatile uint32_t play_buffer_len = 0;
 static volatile bool play_status = false;
+static volatile uint32_t play_sample_rate = SAMPLE_RATE;
 
 static int16_t block[BLOCK_FRAMES * 2];
 
 static void audio_task_entry(void* arg) {
     (void)arg;
+    uint32_t read_pos = 0;  // Read position in play_buffer (8-bit samples)
+    uint32_t frame_count = 0;  // Frame counter for resampling
+
     while (running) {
-        if (!play_status || play_buffer_len == 0) {
+        if (!play_status || play_buffer_len == 0 || read_pos >= play_buffer_len) {
+            play_status = false;
+            read_pos = 0;
             memset(block, 0, sizeof(block));
             vTaskDelay(pdMS_TO_TICKS(10));
             continue;
         }
 
-        // TODO: convert 8-bit unsigned to 16-bit stereo, resample to 22050
-        // For now just fill silence to keep the driver running
-        memset(block, 0, sizeof(block));
+        // Convert 8-bit unsigned to 16-bit stereo, resample to SAMPLE_RATE
+        uint32_t samples_to_process = BLOCK_FRAMES;
+        uint32_t resample_ratio = (play_sample_rate * 65536) / SAMPLE_RATE;  // 16.16 fixed point
+        
+        for (uint32_t i = 0; i < samples_to_process && read_pos < play_buffer_len; i++) {
+            // Resample: determine which source sample to read
+            uint32_t src_pos = (frame_count * resample_ratio) >> 16;
+            if (src_pos < play_buffer_len) {
+                uint8_t sample = play_buffer[src_pos];
+                int16_t s16 = ((int16_t)sample - 128) << 8;  // 8-bit unsigned to 16-bit signed
+                block[i * 2] = s16;      // Left channel
+                block[i * 2 + 1] = s16; // Right channel
+            } else {
+                block[i * 2] = 0;
+                block[i * 2 + 1] = 0;
+            }
+            frame_count++;
+        }
 
         size_t written = 0;
         esp_err_t res = i2s_channel_write(i2s_handle, block, sizeof(block), &written, pdMS_TO_TICKS(100));
@@ -101,6 +123,7 @@ bool DSP_Init(void) {
     play_buffer_len = 0;
     play_status = false;
     play_buffer = NULL;
+    play_sample_rate = SAMPLE_RATE;
 
     running = true;
     BaseType_t res = xTaskCreatePinnedToCore(audio_task_entry, "dsp", 4096, NULL, 3, &audio_task_handle, 1);
@@ -116,12 +139,36 @@ bool DSP_Init(void) {
 }
 
 void DSP_Play(const uint8* data) {
-    // Creative VOC format: skip header, extract 8-bit unsigned PCM
-    // For now just mark as playing; actual conversion happens in audio task
-    play_buffer_len = 0;
-    play_status = false;
+    DSP_Stop();
+
+    // Creative VOC format: skip header (20 bytes), check sound card ID
+    data += READ_LE_UINT16(data + 20);
+
+    if (*data != 1) return;  // Not sound data
+
+    // Extract sample count: 24-bit LE at offset 0, shift right 8 bits
+    uint32_t sample_count = (READ_LE_UINT32(data) >> 8) - 2;
     
-    ESP_LOGD(TAG, "DSP_Play called with %p", (const void*)data);
+    // Extract sample rate: byte at offset 4 is (256 - rate/1000)
+    uint32_t src_rate = 1000000 / (256 - data[4]);
+
+    // Allocate buffer if needed
+    if (play_buffer_len < sample_count) {
+        free(play_buffer);
+        play_buffer = heap_caps_malloc(sample_count, MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT);
+        if (play_buffer == NULL) {
+            ESP_LOGE(TAG, "Failed to allocate %u bytes for audio", sample_count);
+            return;
+        }
+    }
+
+    // Copy 8-bit unsigned PCM data (starts at offset 6)
+    memcpy(play_buffer, data + 6, sample_count);
+    play_buffer_len = sample_count;
+    play_sample_rate = src_rate;
+    play_status = true;
+
+    ESP_LOGD(TAG, "DSP_Play: %u samples at %u Hz", sample_count, src_rate);
 }
 
 uint8_t DSP_GetStatus(void) {
