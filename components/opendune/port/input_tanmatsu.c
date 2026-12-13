@@ -17,6 +17,7 @@
 
 #include "types.h"  // Engine typedefs: uint8, uint16, uint32, bool.
 #include "../../../opendune/src/input/input.h"  // Engine input API.
+#include "../../../opendune/src/input/mouse.h"  // Mouse_EventHandler.
 
 #include "bsp/audio.h"
 #include "bsp/device.h"
@@ -24,15 +25,34 @@
 #include "esp_log.h"
 #include "freertos/FreeRTOS.h"
 #include "freertos/queue.h"
+#include "usb_mouse.h"
 
 // BSP queue has 32 places (badge_bsp_input.c); a key press can be three events.
 #define QUEUE_TIMEOUT_MS 0  // Non-blocking drain.
 
+static int cursor_x = 160, cursor_y = 100;  // Center of 320x200 screen.
+
 void Input_Tanmatsu_Init(void) {
 	Input_Flags_SetBits(INPUT_FLAG_MOUSE_EMUL);
+	usb_mouse_start();
 }
 
 void Input_Tanmatsu_Pump(void) {
+	// USB mouse: relative motion → absolute cursor position, then engine event.
+	usb_mouse_t mouse = {0};
+	if (usb_mouse_poll(&mouse)) {
+		cursor_x += mouse.dx;
+		cursor_y += mouse.dy;
+		// Clamp to 320x200 (Dune II screen).
+		if (cursor_x < 0) cursor_x = 0;
+		if (cursor_x > 319) cursor_x = 319;
+		if (cursor_y < 0) cursor_y = 0;
+		if (cursor_y > 199) cursor_y = 199;
+		bool left = (mouse.buttons & 0x01) != 0;
+		bool right = (mouse.buttons & 0x02) != 0;
+		Mouse_EventHandler(cursor_x, cursor_y, left, right);
+	}
+
 	QueueHandle_t queue = NULL;
 	if (bsp_input_get_queue(&queue) != ESP_OK || queue == NULL) {
 		return;

@@ -42,6 +42,7 @@ set(OD_ENGINE_SRCS
 	${OD_ENGINE_SRC}/audio/driver.c
 	${CMAKE_CURRENT_LIST_DIR}/port/dsp_tanmatsu.c
 	${OD_ENGINE_SRC}/audio/midi_none.c
+	${OD_ENGINE_SRC}/input/mouse.c
 	${OD_ENGINE_SRC}/audio/mt32mpu.c
 	${OD_ENGINE_SRC}/audio/sound.c
 	${OD_ENGINE_SRC}/codec/format40.c
@@ -118,6 +119,8 @@ idf_component_register(
 		badge-bsp
 		esp_driver_ppa
 		esp_mm
+		tpk_badge_hid
+		usb_mouse
 )
 
 # The engine assumes a desktop C environment: signed plain char (ARM defaults
