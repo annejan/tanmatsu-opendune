@@ -171,8 +171,10 @@ bool DSP_Init(void) {
 
     // Check for autorun volume override.
     int vol = Input_Tanmatsu_GetAutorunVolume();
+    ESP_LOGI(TAG, "Autorun volume from input: %d", vol);
     if (vol >= 0 && vol <= 100) {
         volume = vol;
+        ESP_LOGI(TAG, "Applied autorun volume override: %d", vol);
     }
 
     esp_err_t err = bsp_audio_get_i2s_handle(&i2s_handle);
