@@ -65,11 +65,11 @@ static void audio_task_entry(void* arg) {
         xSemaphoreGive(buffer_mutex);
 
         // Write ALL of the block; codec clock runs this task.
-        const int16_t *data = block;
+        const uint8_t *data = (const uint8_t *)block;
         size_t remaining = sizeof(block);
         while (remaining > 0 && running) {
             size_t written = 0;
-            esp_err_t res = i2s_channel_write(i2s_handle, data, remaining, &written, pdMS_TO_TICKS(100));
+            esp_err_t res = i2s_channel_write(i2s_handle, data, remaining, &written, 200);
             if (res == ESP_ERR_INVALID_STATE) {
                 // Something disabled the channel under us; bring it back.
                 if (i2s_channel_enable(i2s_handle) == ESP_OK) {
@@ -82,8 +82,8 @@ static void audio_task_entry(void* arg) {
                 if (++timeout_count % 100 == 1) {
                     ESP_LOGW(TAG, "I2S write timeout %u times", timeout_count);
                 }
-                vTaskDelay(pdMS_TO_TICKS(10));  // give codec time to drain
-                break;
+                data += written;
+                remaining -= written;
             } else if (res != ESP_OK && written == 0) {
                 ESP_LOGW(TAG, "I2S write failed: 0x%x", res);
                 vTaskDelay(1);
