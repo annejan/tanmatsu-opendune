@@ -5,6 +5,7 @@ Port of Dune II (Westwood, 1993) to the Tanmatsu badge, using OpenDUNE
 
 ## Questions for the human
 
+- Volume-60 test runs for music: this run (commit 8e68e48, gain 12x, peak 32768) is run 1 of 2 allowed. Run 2 pending. After that, back to volume 15.
 - warcraft2.ad (Warcraft II AdLib bank, via libADLMIDI fm_banks) is committed in 743453c: OK, or load it from the SD card instead?
 - Amiga session keeps re-claiming badge mid-debug; user says it's mine when free.
 - BROKER: 2026-12-14 00:25 - OpenDUNE build 7 test (commit 9bbeb3b) showed I2S write timeout 2401 times in 60 s. Cause: pdMS_TO_TICKS(100) at 100 Hz tick rate = 10 ms timeout, but DMA buffer frees every 10.9 ms at 22050 Hz. Fix in build 8 (commit 734ec18): pass 200 ms directly. Need to test again once badge is free.
