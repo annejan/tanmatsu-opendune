@@ -35,6 +35,7 @@ static const char *TAG = "Input";
 #ifndef INPUT_TANMATSU_RELEASE
 // Unattended test: autorun.txt controls how long the app runs.
 static int autorun_volume = -1;
+static char autorun_what[32] = "";
 
 static bool autorun_read(char *what, size_t size, unsigned *seconds) {
     FILE *f = fopen("/sd/opendune/autorun.txt", "r");
@@ -50,7 +51,10 @@ static bool autorun_read(char *what, size_t size, unsigned *seconds) {
     remove("/sd/opendune/autorun-done.txt");
     rename("/sd/opendune/autorun.txt", "/sd/opendune/autorun-done.txt");  // before the run: no crash loop
     if (vol >= 0 && vol <= 100) autorun_volume = vol;
-    if (ok) ESP_LOGI(TAG, "AUTORUN start: %s, %u s, volume %d", what, *seconds, autorun_volume);
+    if (ok) {
+        snprintf(autorun_what, sizeof(autorun_what), "%s", what);
+        ESP_LOGI(TAG, "AUTORUN start: %s, %u s, volume %d", what, *seconds, autorun_volume);
+    }
     return ok && what[0] != '\0';
 }
 
@@ -80,6 +84,14 @@ int Input_Tanmatsu_GetAutorunVolume(void) {
 	return autorun_volume;
 #else
 	return -1;
+#endif
+}
+
+int Input_Tanmatsu_GetAutorunTone(void) {
+#ifndef INPUT_TANMATSU_RELEASE
+	return strcmp(autorun_what, "tone") == 0;
+#else
+	return 0;
 #endif
 }
 

@@ -5,6 +5,7 @@
 // The engine calls DSP_Play() with 8-bit unsigned PCM from Creative VOC files;
 // we convert to 16-bit stereo 22050 Hz and feed the I2S codec.
 
+#include <math.h>
 #include <stdbool.h>
 #include <stdint.h>
 #include <stdlib.h>
@@ -32,6 +33,7 @@ static i2s_chan_handle_t i2s_handle = NULL;
 static volatile bool running = false;
 static TaskHandle_t audio_task_handle = NULL;
 static int volume = 15;  // Default; overridden by autorun.txt third line in debug builds.
+static volatile bool tone_mode = false;  // Test: 1000 Hz sine for 2 s.
 
 static uint8_t *play_buffer = NULL;
 static volatile uint32_t play_buffer_len = 0;
@@ -45,6 +47,31 @@ static int16_t block[BLOCK_FRAMES * 2];
 
 static void audio_task_entry(void* arg) {
     (void)arg;
+
+    // Test tone: 2 seconds of 1000 Hz sine at 22050 Hz, amplitude 8000.
+    if (tone_mode) {
+        ESP_LOGI(TAG, "TONE start");
+        int32_t phase = 0;
+        for (int i = 0; i < 2 * SAMPLE_RATE / BLOCK_FRAMES; i++) {
+            for (int j = 0; j < BLOCK_FRAMES; j++) {
+                int16_t s = (int16_t)(8000.0f * sinf(2.0f * (float)M_PI * 1000.0f * (float)phase / (float)SAMPLE_RATE));
+                block[j * 2] = s;
+                block[j * 2 + 1] = s;
+                phase++;
+            }
+            const uint8_t *data = (const uint8_t *)block;
+            size_t remaining = sizeof(block);
+            while (remaining > 0) {
+                size_t written = 0;
+                i2s_channel_write(i2s_handle, data, remaining, &written, 200);
+                data += written;
+                remaining -= written;
+            }
+        }
+        ESP_LOGI(TAG, "TONE end");
+        running = false;
+        return;
+    }
 
     while (running) {
         // Fill one block: 8-bit unsigned → 16-bit stereo, resample to SAMPLE_RATE.
@@ -178,6 +205,9 @@ bool DSP_Init(void) {
     play_status = false;
     play_sample_rate = SAMPLE_RATE;
     play_frame = 0;
+
+    // Check for test tone mode.
+    tone_mode = Input_Tanmatsu_GetAutorunTone();
 
     running = true;
     BaseType_t res = xTaskCreatePinnedToCore(audio_task_entry, "dsp", 4096, NULL, 3, &audio_task_handle, 1);

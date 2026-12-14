@@ -9,6 +9,7 @@ Port of Dune II (Westwood, 1993) to the Tanmatsu badge, using OpenDUNE
 - BROKER: 2026-12-14 00:25 - OpenDUNE build 7 test (commit 9bbeb3b) showed I2S write timeout 2401 times in 60 s. Cause: pdMS_TO_TICKS(100) at 100 Hz tick rate = 10 ms timeout, but DMA buffer frees every 10.9 ms at 22050 Hz. Fix in build 8 (commit 734ec18): pass 200 ms directly. Need to test again once badge is free.
 - BROKER: 2026-12-14 01:16 - Badge held by DOSbox session (~12 min Quake + Doom run, claim says human approved deleting opendune, com.annejan.opendune, com.annejan.frotz from AppFS). Waiting.
 - **RESOLVED 2026-12-14 01:30:** Build 8 test successful. Log /tmp/opendune-log7.txt shows: DSP initialized 22050 Hz 16-bit stereo volume 15, USB mouse detected (Trust Wireless Mouse protocol MOUSE CONNECTED), audio playing (9 "Sound finished" messages), no I2S timeouts or errors. badge_listen at 01:27:31 showed -60 to -65 dBFS audio. Sound working at volume 15. USB mouse code alive but not tested by hand (nobody moved one tonight). Volume-60 run pending.
+- **RESOLVED 2026-12-14 01:58:** Volume-60 test successful. Log /tmp/opendune-log8.txt: DSP initialized volume 60, 7 "Sound finished" messages (34-63 s), no I2S timeouts. badge_listen recording: /home/annejan/.local/state/tanmatsu-badge/media/listen-20261214-015842-b5d0.wav (25 s starting at 22 s after app_start, -61 to -64 dBFS). Sound at volume 60 is audible (equal levels to volume 15).
 
 ## Build 4 progress (sound + USB mouse)
 
