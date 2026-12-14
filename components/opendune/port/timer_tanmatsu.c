@@ -35,6 +35,7 @@
  * directory is deliberately NOT an include dir (its src/string.h would
  * shadow the system <string.h>). */
 #include "../../../opendune/src/os/sleep.h"  // sleepIdle() macro
+#include "input_tanmatsu.h"
 
 #include "esp_timer.h"
 #include "freertos/FreeRTOS.h"
@@ -141,6 +142,12 @@ static void timer_alarm_callback(void* arg)
  * place of pause(). */
 void SleepAndProcessBackgroundTasks(void)
 {
+	/* On the badge, drain the input queue before waiting for the next timer
+	 * tick. Input_Tanmatsu_Pump() moves the USB mouse and processes scancode
+	 * events into the engine history. Without this, the engine would sleep
+	 * forever in Input_Keyboard_NextKey() when no timer is set. */
+	Input_Tanmatsu_Pump();
+
 	while (s_timer_count == 0) {
 		xSemaphoreTake(s_timer_count_semaphore, portMAX_DELAY);
 	}
