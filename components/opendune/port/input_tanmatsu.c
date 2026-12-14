@@ -15,6 +15,7 @@
 #include <stdint.h>
 #include <stdio.h>
 
+#include "sdlog.h"
 #include "types.h"  // Engine typedefs: uint8, uint16, uint32, bool.
 #include "../../../opendune/src/input/input.h"  // Engine input API.
 #include "../../../opendune/src/input/mouse.h"  // Mouse_EventHandler.
@@ -63,6 +64,18 @@ static unsigned autorun_seconds = 0;
 static TickType_t autorun_start_ticks = 0;
 #endif
 
+#ifndef INPUT_TANMATSU_RELEASE
+static void autorun_exit_task(void* arg) {
+    (void)arg;
+    vTaskDelay(pdMS_TO_TICKS(autorun_seconds * 1000));
+    ESP_LOGI(TAG, "AUTORUN done");
+    sdlog_sync();
+    bsp_device_restart_to_launcher();
+    // Should not reach here.
+    while (1) { vTaskDelay(pdMS_TO_TICKS(1000)); }
+}
+#endif
+
 void Input_Tanmatsu_Init(void) {
 	Input_Flags_SetBits(INPUT_FLAG_MOUSE_EMUL);
 	usb_mouse_start();
@@ -75,6 +88,8 @@ void Input_Tanmatsu_Init(void) {
 		autorun_seconds = seconds;
 		autorun_start_ticks = xTaskGetTickCount();
 		ESP_LOGI(TAG, "AUTORUN armed for %u seconds", seconds);
+		// Independent exit task: works even when the engine never calls the pump.
+		xTaskCreate(autorun_exit_task, "autorun", 2048, NULL, 1, NULL);
 	}
 #endif
 }
@@ -170,16 +185,4 @@ void Input_Tanmatsu_Pump(void) {
 		}
 		// KEYBOARD (ascii) events: ignore (games read SCANCODE only).
 	}
-
-#ifndef INPUT_TANMATSU_RELEASE
-	// Unattended test: exit after autorun_seconds.
-	if (autorun_active) {
-		TickType_t now = xTaskGetTickCount();
-		if ((now - autorun_start_ticks) >= pdMS_TO_TICKS(autorun_seconds * 1000)) {
-			ESP_LOGI(TAG, "AUTORUN done");
-			bsp_device_restart_to_launcher();
-			while (1) { vTaskDelay(pdMS_TO_TICKS(1000)); }
-		}
-	}
-#endif
 }
