@@ -10,6 +10,7 @@
 #include <stdlib.h>
 #include <string.h>
 
+#include "input_tanmatsu.h"
 #include "types.h"
 #include "../../opendune/src/audio/dsp.h"
 #include "../../opendune/src/os/endian.h"
@@ -30,7 +31,7 @@ static char const TAG[] = "dsp";
 static i2s_chan_handle_t i2s_handle = NULL;
 static volatile bool running = false;
 static TaskHandle_t audio_task_handle = NULL;
-static int volume = 15;  // Start low; volume keys will change it.
+static int volume = 15;  // Default; overridden by autorun.txt third line in debug builds.
 
 static uint8_t *play_buffer = NULL;
 static volatile uint32_t play_buffer_len = 0;
@@ -134,6 +135,12 @@ bool DSP_Init(void) {
     if (buffer_mutex == NULL) {
         ESP_LOGE(TAG, "Failed to create mutex");
         return false;
+    }
+
+    // Check for autorun volume override.
+    int vol = Input_Tanmatsu_GetAutorunVolume();
+    if (vol >= 0 && vol <= 100) {
+        volume = vol;
     }
 
     esp_err_t err = bsp_audio_get_i2s_handle(&i2s_handle);
