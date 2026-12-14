@@ -48,27 +48,32 @@ static int16_t block[BLOCK_FRAMES * 2];
 static void audio_task_entry(void* arg) {
     (void)arg;
 
-    // Test tone: 2 seconds of 1000 Hz sine at 22050 Hz, amplitude 8000.
+    // Test tone: 3 bursts of 2 s of 1000 Hz sine, 2 s silence between.
+    // Starts 20 s after DSP_Init so the microphone has time to record.
     if (tone_mode) {
-        ESP_LOGI(TAG, "TONE start");
-        int32_t phase = 0;
-        for (int i = 0; i < 2 * SAMPLE_RATE / BLOCK_FRAMES; i++) {
-            for (int j = 0; j < BLOCK_FRAMES; j++) {
-                int16_t s = (int16_t)(8000.0f * sinf(2.0f * (float)M_PI * 1000.0f * (float)phase / (float)SAMPLE_RATE));
-                block[j * 2] = s;
-                block[j * 2 + 1] = s;
-                phase++;
+        vTaskDelay(pdMS_TO_TICKS(20000));
+        for (int burst = 0; burst < 3; burst++) {
+            ESP_LOGI(TAG, "TONE start %d", burst + 1);
+            int32_t phase = 0;
+            for (int i = 0; i < 2 * SAMPLE_RATE / BLOCK_FRAMES; i++) {
+                for (int j = 0; j < BLOCK_FRAMES; j++) {
+                    int16_t s = (int16_t)(8000.0f * sinf(2.0f * (float)M_PI * 1000.0f * (float)phase / (float)SAMPLE_RATE));
+                    block[j * 2] = s;
+                    block[j * 2 + 1] = s;
+                    phase++;
+                }
+                const uint8_t *data = (const uint8_t *)block;
+                size_t remaining = sizeof(block);
+                while (remaining > 0) {
+                    size_t written = 0;
+                    i2s_channel_write(i2s_handle, data, remaining, &written, 200);
+                    data += written;
+                    remaining -= written;
+                }
             }
-            const uint8_t *data = (const uint8_t *)block;
-            size_t remaining = sizeof(block);
-            while (remaining > 0) {
-                size_t written = 0;
-                i2s_channel_write(i2s_handle, data, remaining, &written, 200);
-                data += written;
-                remaining -= written;
-            }
+            ESP_LOGI(TAG, "TONE end %d", burst + 1);
+            if (burst < 2) vTaskDelay(pdMS_TO_TICKS(2000));
         }
-        ESP_LOGI(TAG, "TONE end");
         running = false;
         return;
     }
