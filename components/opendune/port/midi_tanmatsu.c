@@ -17,18 +17,31 @@
 #include <stdint.h>
 #include <string.h>
 
+#include "esp_log.h"
 #include "types.h"
 #include "../../opendune/src/audio/midi.h"
 
+#include "freertos/FreeRTOS.h"
+#include "freertos/task.h"
 #include "opl_chip.h"
 #include "opl_midi.h"
 #include "music_tanmatsu.h"
 
 static bool s_midi_ready;
+static uint32 s_midi_events;
 
 bool midi_init(void) {
     // The engine calls this once per game session, from MPU_Init()
-    // (mt32mpu.c:898). Reset the chip for the DSP's output rate.
+    // (mt32mpu.c:898). Reset the chip for the DSP's output rate, and load the
+    // Westwood AdLib instrument bank (warcraft2.ad, from Duke3D's libADLMIDI
+    // fm_banks/ail) so the OPL3 has timbres to play: Dune II's XMI music sends
+    // program changes on channels 1-8, and without a bank opl_midi's note_on()
+    // drops every note.
+    static const uint8_t bank[] = {
+        #include "warcraft2_ad.h"
+    };
+    bool ok = opl_midi_load_bank(bank, sizeof(bank));
+    ESP_LOGI("music", "opl_midi_load_bank: %s (%d bytes)", ok ? "ok" : "FAILED", (int)sizeof(bank));
     opl_midi_reset(22050);
     s_midi_ready = true;
     return true;
@@ -41,6 +54,7 @@ void midi_uninit(void) {
 
 void midi_send(uint32 data) {
     if (!s_midi_ready) return;
+    s_midi_events++;
     // Packed by MPU_Send() (mt32mpu.c:94): status, data1, data2.
     opl_midi_event((uint8_t)(data & 0xFF),
                    (uint8_t)((data >> 8) & 0xFF),
@@ -65,4 +79,14 @@ void midi_reset(void) {
 void music_tanmatsu_mix(int16_t* stereo, int frames) {
     if (!s_midi_ready) return;
     opl_chip_render_i16(stereo, frames, 128);
+    // Every 30 s: how many MIDI events arrived, and did the render produce
+    // anything non-zero.
+    static uint32 last_report = 0;
+    uint32 now = xTaskGetTickCount() * portTICK_PERIOD_MS;
+    if (now - last_report > 30000) {
+        last_report = now;
+        int32_t probe[4] = {0, 0, 0, 0};
+        opl_chip_render(probe, 2, 128);
+        ESP_LOGI("music", "events=%u probe L=%d R=%d", (unsigned)s_midi_events, probe[0], probe[1]);
+    }
 }
