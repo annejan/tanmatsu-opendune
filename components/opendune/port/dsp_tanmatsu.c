@@ -74,8 +74,9 @@ static void audio_task_entry(void* arg) {
             ESP_LOGI(TAG, "TONE end %d", burst + 1);
             if (burst < 2) vTaskDelay(pdMS_TO_TICKS(2000));
         }
-        running = false;
-        return;
+        // FreeRTOS task must never return: delete self.
+        audio_task_handle = NULL;
+        vTaskDelete(NULL);
     }
 
     while (running) {
