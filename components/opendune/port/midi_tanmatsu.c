@@ -87,6 +87,10 @@ void music_tanmatsu_mix(int16_t* stereo, int frames) {
         last_report = now;
         int32_t probe[4] = {0, 0, 0, 0};
         opl_chip_render(probe, 2, 128);
-        ESP_LOGI("music", "events=%u probe L=%d R=%d", (unsigned)s_midi_events, probe[0], probe[1]);
+        // Count non-zero samples in the real mix block.
+        int non_zero = 0;
+        for (int i = 0; i < frames * 2; i++) if (stereo[i] != 0) non_zero++;
+        ESP_LOGI("music", "events=%u probe L=%d R=%d block_nonzero=%d/%d",
+                 (unsigned)s_midi_events, probe[0], probe[1], non_zero, frames * 2);
     }
 }
