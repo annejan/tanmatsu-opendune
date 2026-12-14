@@ -15,6 +15,7 @@
 #include "types.h"
 #include "../../opendune/src/audio/dsp.h"
 #include "../../opendune/src/os/endian.h"
+#include "music_tanmatsu.h"
 
 #include "bsp/audio.h"
 #include "driver/i2s_common.h"
@@ -97,6 +98,9 @@ static void audio_task_entry(void* arg) {
             play_frame++;
         }
         xSemaphoreGive(buffer_mutex);
+
+        // Add the OPL3 music for this block (midi_tanmatsu.c -> components/opl).
+        music_tanmatsu_mix(block, BLOCK_FRAMES);
 
         // Write ALL of the block; codec clock runs this task.
         const uint8_t *data = (const uint8_t *)block;

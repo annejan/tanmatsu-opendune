@@ -119,6 +119,7 @@ idf_component_register(
 		badge-bsp
 		esp_driver_ppa
 		esp_mm
+		opl
 		tpk_badge_hid
 		usb_mouse
 )

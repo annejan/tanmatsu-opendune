@@ -17,6 +17,7 @@ Port of Dune II (Westwood, 1993) to the Tanmatsu badge, using OpenDUNE
 - **BUILD 12 correction (2026-12-14 21:00):** Autorun WORKS. log.old.txt (previous run) shows AUTORUN start, volume 60 applied. Main log (log12) was the RESTART run after autorun renamed file: volume -1, no AUTORUN lines, ran while user played. Tone test ran (TONE start/end logs). User confirmed "I don't think it crashed, I played the game a bit" — app did not crash, autorun exit task did not fire after 45s. Next: debug why exit task doesn't fire.
 - **BUILD 12 analysis (2026-12-14 21:05):** log.old.txt = autorun run (AUTORUN start, volume 60, tone test, ends at 31s with USB error). log.txt = restart run (no autorun.txt, volume -1, user played >50s). Old log ends at 31294ms — before autorun exit should fire at 45s. USB error at 31s might have crashed the app or the old log was truncated. Main log (restart run) has no AUTORUN because autorun.txt was renamed. Next: verify autorun exit task fires by checking if app restarts to launcher after 45s, or add more logging.
 - **BUILD 13 SUCCESS (2026-12-14 21:20):** Fixed tone path crash (vTaskDelete(NULL)). Commit 52373a1. Test: autorun "tone/45/60". Tone heard by user at Dune II intro. Log shows AUTORUN start, volume 60 applied, 3 tone bursts (TONE start/end logs). App exited to launcher after ~45s (badge in BadgeLink mode). "AUTORUN done" not in log (sdlog_sync before bsp_device_restart_to_launcher may not flush to SD). USB mouse detected, Stadia controller detected. **AUTORUN EXIT WORKS. TONE WORKS. VOLUME OVERRIDE WORKS.**
+- **BUILD 13 user test (2026-12-14 21:25):** User confirmed: "space works mouse works, I actually played the game a bit". Game playable with USB mouse, sound working, intro skip works. Arrow keys and other input not tested. MIDI music still stub.
 
 ## Build 4 progress (sound + USB mouse)
 
@@ -260,11 +261,12 @@ Please delete the stray app `opendune` from AppFS. The correct slug is `com.anne
 - [x] Build 1 playtest (2026-12-10): boots, screen as predicted, key returns
   to launcher, log.txt on SD has boot + data-found + fatal lines. Heartbeat
   line not yet seen (key pressed before the 10 s tick) — confirm next run.
-- [ ] Build 2: engine sources (opendune/source.list non-SDL branches) behind
-  shims; video 320×200 → panel, audio U8 22050 → ES8156, MT-32 via
-  mt32mpu.c, cores 0/1 split. DUNE_DATA_DIR="/sd/opendune".
-- [ ] Build 3+: input (touchscreen/keyboard → SDL-less input.c), music,
-  network play, polish.
+- [x] Build 2-8: engine sources compiled, video 320x200 → panel, audio U8
+  22050 → ES8156 working, USB mouse working (2026-12-14).
+- [x] Build 13: autorun exit task works (45s → launcher), tone test works,
+  volume override works. User played Dune II with USB mouse (2026-12-14 21:20).
+- [ ] Build 14+: test intro skip keys (ESC/Enter/Space), arrow-key cursor
+  movement with growing speed, MIDI music (needs libADLMIDI or similar synth).
 
 ## Lessons for the skill
 
