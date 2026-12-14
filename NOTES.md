@@ -30,6 +30,8 @@ Port of Dune II (Westwood, 1993) to the Tanmatsu badge, using OpenDUNE
 - DSP sound driver (commit 9e0ab6d): DSP_Play() parses VOC format, converts 8-bit unsigned to 16-bit signed ((s-128)<<8), duplicates to both channels, resamples to 22050 Hz. Volume starts at 15 (Amiga session recommendation).
 - USB mouse (commits 0d91e9c, 773ac77): usb_mouse_poll() → relative motion → absolute cursor position (engine g_mouseX/g_mouseY), clamped 0..319/0..199. Mouse buttons: pump calls Input_HandleInput(Mouse_CheckButtons()) directly because engine Mouse_EventHandler ignores buttons under MOUSE_EMUL flag. Not tested on badge.
 - MIDI music: midi_tanmatsu.c is a stub (midi_init returns false). OpenDUNE sends MIDI to OS on PC; Dune II background music needs a synthesizer (like tanmatsu-duke3d's libADLMIDI). Open point for another day.
+- Music synth choice (2026-12-14): OPL3 (ymfm, components/opl/) won over libADLMIDI. Dune II XMI uses GM-style programs, not Miles AIL timbres, so no 500KB bank needed. ymfm runs at half clock (OPL_CHIP_SLOW 1 → 24858 Hz), pitch and envelope rates corrected in opl_chip.cpp.
+- components/opl provenance: glue (opl_chip.cpp, opl_midi.c, midi_file.c, include/, CMakeLists, linker.lf) copied from tanmatsu-themehospital commit 024557b ("Music: the OPL3 at half its clock, pitch and envelope rates corrected"). ymfm submodule pinned to 7c14828549bcfc0fde5347aa32518eb25386d68b ("Clean up recent OPLL-related changes to make more sense"). Vendored as plain files (submodule gitfile was broken); only src/ + LICENSE kept, examples/README dropped (commit d8801be). ymfm is BSD-3-Clause, LICENSE kept.
 - USB mouse start: Input_Tanmatsu_Init() calls usb_mouse_start() (3s delay after boot).
 
 ## Human's answers
