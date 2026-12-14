@@ -30,6 +30,12 @@
 static bool s_midi_ready;
 static uint32 s_midi_events;
 
+// The OPL3 renders samples around (s-128)<<8 on the ymfm side, and the render
+// wrapper scales by gain>>7: with gain 128 the music peaks far below the VOC
+// effects (measured ~-861, about 31 dB down). Scale the music by this factor;
+// render_i16 clamps to int16.
+#define MUSIC_GAIN 12
+
 bool midi_init(void) {
     // The engine calls this once per game session, from MPU_Init()
     // (mt32mpu.c:898). Reset the chip for the DSP's output rate, and load the
@@ -78,19 +84,19 @@ void midi_reset(void) {
 // frames to `stereo` (16-bit signed, interleaved), times gain/128.
 void music_tanmatsu_mix(int16_t* stereo, int frames) {
     if (!s_midi_ready) return;
-    opl_chip_render_i16(stereo, frames, 128);
-    // Every 30 s: how many MIDI events arrived, and did the render produce
-    // anything non-zero.
+    // The OPL3's own output is quiet next to the VOC effects; scale it up
+    // (clamped in render_i16) so the music is audible at codec volume 15.
+    opl_chip_render_i16(stereo, frames, MUSIC_GAIN * 128);
+    // Every 5 s: MIDI events and the loudest sample in the block.
     static uint32 last_report = 0;
     uint32 now = xTaskGetTickCount() * portTICK_PERIOD_MS;
-    if (now - last_report > 30000) {
+    if (now - last_report > 5000) {
         last_report = now;
-        int32_t probe[4] = {0, 0, 0, 0};
-        opl_chip_render(probe, 2, 128);
-        // Count non-zero samples in the real mix block.
-        int non_zero = 0;
-        for (int i = 0; i < frames * 2; i++) if (stereo[i] != 0) non_zero++;
-        ESP_LOGI("music", "events=%u probe L=%d R=%d block_nonzero=%d/%d",
-                 (unsigned)s_midi_events, probe[0], probe[1], non_zero, frames * 2);
+        int peak = 0;
+        for (int i = 0; i < frames * 2; i++) {
+            int v = stereo[i] < 0 ? -stereo[i] : stereo[i];
+            if (v > peak) peak = v;
+        }
+        ESP_LOGI("music", "events=%u gain=%d peak=%d", (unsigned)s_midi_events, MUSIC_GAIN, peak);
     }
 }
