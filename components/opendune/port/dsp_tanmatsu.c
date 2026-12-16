@@ -209,7 +209,9 @@ bool DSP_Init(void) {
         }
     }
 
-    bsp_audio_set_volume((float)volume);
+    // bsp_audio_set_volume takes a float 0.0-1.0.
+    bsp_audio_set_volume((float)volume / 100.0f);
+    ESP_LOGI(TAG, "Set volume to %d", volume);
     bsp_audio_set_amplifier(true);
 
     play_buffer_len = 0;
