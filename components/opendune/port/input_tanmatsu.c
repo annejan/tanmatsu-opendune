@@ -21,7 +21,8 @@
 #include "../../../opendune/src/input/mouse.h"  // Mouse_EventHandler.
 #include "../../../opendune/src/opendune.h"  // Game_LoadScenario, g_gameMode, g_scenarioID, GM_NORMAL.
 #include "../../../opendune/src/house.h"  // g_playerHouseID.
-#include "../../../opendune/src/gui/mentat.h"  // GUI_Mentat_ShowBriefing.
+#include "../../../opendune/src/gui/widget.h"  // g_curWidgetYBase.
+#include "../../../opendune/src/gui/font.h"  // g_fontCurrent.
 
 #include "bsp/audio.h"
 #include "bsp/device.h"
@@ -163,16 +164,31 @@ static void autorun_keys_task(void* arg) {
 static void autorun_mission_task(void* arg) {
     (void)arg;
     ESP_LOGE(TAG, "MISSION task started");
-    vTaskDelay(pdMS_TO_TICKS(10000));  // 10 s after start, let engine boot
-    ESP_LOGE(TAG, "MISSION: loading scenario 1 as Atreides");
-    g_playerHouseID = HOUSE_ATREIDES;
-    g_scenarioID = 1;
-    g_campaignID = 0;
-    g_gameMode = GM_NORMAL;
-    Game_LoadScenario(g_playerHouseID, g_scenarioID);
-    ESP_LOGE(TAG, "MISSION: scenario %d loaded, house %d", g_scenarioID, g_playerHouseID);
-    vTaskDelay(pdMS_TO_TICKS(500));
-    GUI_Mentat_ShowBriefing();
+    vTaskDelay(pdMS_TO_TICKS(10000));  // 10 s after start, let engine boot to menu
+    ESP_LOGE(TAG, "MISSION: gameMode %d, scenario %d", g_gameMode, g_scenarioID);
+    // Click "Play a game" on the menu. Widget 21, first item.
+    // yBase = 160 - (height * lineHeight / 2); first item at top + 0*lineHeight.
+    // g_curWidgetYBase from opendune.c:798. Click at y = g_curWidgetYBase + yBase.
+    uint16 clickY = g_curWidgetYBase + 160 - ((4 * g_fontCurrent->height) >> 1);
+    ESP_LOGE(TAG, "MISSION: clicking Play a game at y=%d", clickY);
+    Mouse_EventHandler(160, clickY, true, false);  // Left click
+    vTaskDelay(pdMS_TO_TICKS(2000));
+    ESP_LOGE(TAG, "MISSION: gameMode %d after click", g_gameMode);
+    // Should now be GM_PICKHOUSE. Click Atreides at (16, 56) + widget offset.
+    // House widget at x=16, y=56, width=96, height=104. Center: (16+48, 56+52) = (64, 108).
+    ESP_LOGE(TAG, "MISSION: clicking Atreides at (64, 108)");
+    Mouse_EventHandler(64, 108, true, false);
+    vTaskDelay(pdMS_TO_TICKS(2000));
+    ESP_LOGE(TAG, "MISSION: gameMode %d after house", g_gameMode);
+    // Now should be GM_RESTART; engine will load scenario and show briefing.
+    // Click through mentat dialogs: widget at (168, 168).
+    ESP_LOGE(TAG, "MISSION: clicking through mentat dialogs");
+    for (int i = 0; i < 5; i++) {
+        Mouse_EventHandler(200, 200, true, false);  // Click center of dialog
+        vTaskDelay(pdMS_TO_TICKS(2000));
+        ESP_LOGE(TAG, "MISSION: dialog %d, gameMode %d", i, g_gameMode);
+    }
+    ESP_LOGE(TAG, "MISSION: done, gameMode %d, scenario %d", g_gameMode, g_scenarioID);
     vTaskDelete(NULL);
 }
 #endif
