@@ -19,6 +19,9 @@
 #include "types.h"  // Engine typedefs: uint8, uint16, uint32, bool.
 #include "../../../opendune/src/input/input.h"  // Engine input API.
 #include "../../../opendune/src/input/mouse.h"  // Mouse_EventHandler.
+#include "../../../opendune/src/opendune.h"  // Game_LoadScenario, g_gameMode, g_scenarioID, GM_NORMAL.
+#include "../../../opendune/src/house.h"  // g_playerHouseID.
+#include "../../../opendune/src/gui/mentat.h"  // GUI_Mentat_ShowBriefing.
 
 #include "bsp/audio.h"
 #include "bsp/device.h"
@@ -129,6 +132,22 @@ static void autorun_keys_task(void* arg) {
     
     vTaskDelete(NULL);
 }
+
+static void autorun_mission_task(void* arg) {
+    (void)arg;
+    ESP_LOGE(TAG, "MISSION task started");
+    vTaskDelay(pdMS_TO_TICKS(10000));  // 10 s after start, let engine boot
+    ESP_LOGE(TAG, "MISSION: loading scenario 1 as Atreides");
+    g_playerHouseID = HOUSE_ATREIDES;
+    g_scenarioID = 1;
+    g_campaignID = 0;
+    g_gameMode = GM_NORMAL;
+    Game_LoadScenario(g_playerHouseID, g_scenarioID);
+    ESP_LOGE(TAG, "MISSION: scenario %d loaded, house %d", g_scenarioID, g_playerHouseID);
+    vTaskDelay(pdMS_TO_TICKS(500));
+    GUI_Mentat_ShowBriefing();
+    vTaskDelete(NULL);
+}
 #endif
 
 void Input_Tanmatsu_Init(void) {
@@ -147,6 +166,9 @@ void Input_Tanmatsu_Init(void) {
 		xTaskCreate(autorun_exit_task, "autorun", 2048, NULL, 1, NULL);
 		if (strcmp(what, "keys") == 0) {
 			xTaskCreate(autorun_keys_task, "keys", 4096, NULL, 1, NULL);
+		}
+		if (strcmp(what, "mission") == 0) {
+			xTaskCreate(autorun_mission_task, "mission", 4096, NULL, 1, NULL);
 		}
 	}
 #endif
