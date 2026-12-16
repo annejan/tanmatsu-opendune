@@ -5,8 +5,8 @@ Port of Dune II (Westwood, 1993) to the Tanmatsu badge, using OpenDUNE
 
 ## Questions for the human
 
-- Volume-60 test runs for music: this run (commit 8e68e48, gain 12x, peak 32768) is run 1 of 2 allowed. Run 2 pending. After that, back to volume 15.
-- warcraft2.ad (Warcraft II AdLib bank, via libADLMIDI fm_banks) is committed in 743453c: OK, or load it from the SD card instead?
+- Volume-60 test runs for music: this run (commit dc3f659, gain 12x, peak 32768) is run 1 of 2 allowed. Run 2 pending. After that, back to volume 15.
+- **RESOLVED 2026-12-16:** warcraft2.ad is out of the repository and out of its history (it is a file of another game; "Game files NEVER committed"). The music now reads `music.ad` from `/sd/opendune`; without it there is no music. A copy of the bank is in the git-ignored `data/music/`.
 - Amiga session keeps re-claiming badge mid-debug; user says it's mine when free.
 - BROKER: 2026-12-14 00:25 - OpenDUNE build 7 test (commit 9bbeb3b) showed I2S write timeout 2401 times in 60 s. Cause: pdMS_TO_TICKS(100) at 100 Hz tick rate = 10 ms timeout, but DMA buffer frees every 10.9 ms at 22050 Hz. Fix in build 8 (commit 734ec18): pass 200 ms directly. Need to test again once badge is free.
 - BROKER: 2026-12-14 01:16 - Badge held by DOSbox session (~12 min Quake + Doom run, claim says human approved deleting opendune, com.annejan.opendune, com.annejan.frotz from AppFS). Waiting.
@@ -268,6 +268,13 @@ Please delete the stray app `opendune` from AppFS. The correct slug is `com.anne
   22050 → ES8156 working, USB mouse working (2026-12-14).
 - [x] Build 13: autorun exit task works (45s → launcher), tone test works,
   volume override works. User played Dune II with USB mouse (2026-12-14 21:20).
+- [x] Release 0.1.0 prepared (2026-12-16, by the "Tanmatsu skills" session at
+  the human's word): README, LICENSE, REUSE, CI, metadata; port files under
+  GPL-2.0-or-later (the engine is GPL-2.0-only; they said GPL-3.0-or-later);
+  "freeware" removed everywhere (Dune II is not freeware). Commits 3ee2611
+  and later have new ids: the bank was taken out of the unpushed history.
+  The old ids are in the local branch backup/pre-release-2026-12-16, which
+  must not be pushed.
 - [ ] Build 14+: test intro skip keys (ESC/Enter/Space), arrow-key cursor
   movement with growing speed, MIDI music (needs libADLMIDI or similar synth).
 
