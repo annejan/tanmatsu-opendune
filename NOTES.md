@@ -23,6 +23,9 @@ Port of Dune II (Westwood, 1993) to the Tanmatsu badge, using OpenDUNE
 
 **Mission autorun result:** Reached GM_RESTART (scenario loading). Menu and house picker clicks worked. Mentat dialog progression incomplete; script ended at 42.5s, autorun continued to 90s.
 
+**Mission autorun SUCCESS (2026-12-16 21:4x, build d3ab64a + debug_skip_dialogs):**
+`debug_skip_dialogs = 1` written to `/sd/opendune/.config/opendune/opendune.ini` by autorun_read (input_tanmatsu.c:104-126) worked. Log (downloaded /sd/opendune/log.txt): intro skipped by space, menu click (160,146) → GM_PICKHOUSE (3), Atreides click (64,108), first Mentat PROCEED click (180,180) at 31.6s advanced gameMode 3→1 (GM_NORMAL, opendune.h:9) — scenario fully loaded and playing. Game ran in GM_NORMAL from 32s to autorun end (93.6s, clean exit). Frame rate steady 397-402 frames/10s (~40 fps), avg 12.4ms/tick, max ~20ms. Music at gain 48: 1750 events, peak 441600, clamped 894 (music playing the whole time). No crash, heap steady ~30 MB free.
+
 ## Questions for the human
 
 - Volume-60 test runs for music: this run (commit dc3f659, gain 12x, peak 32768) is run 1 of 2 allowed. Run 2 pending. After that, back to volume 15.
