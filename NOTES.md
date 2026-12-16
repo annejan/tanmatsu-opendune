@@ -18,9 +18,10 @@ Port of Dune II (Westwood, 1993) to the Tanmatsu badge, using OpenDUNE
 **Results 2026-12-16:**
 - Autorun "play", 60s, volume 15: Frame rate 425-436 frames in 10s (42.5-43.6 fps), avg 12.3-12.9ms/tick, max 21ms. Game played intro sequence with sound effects (8 "Sound finished" messages).
 - Release build: 749K, "KEYS test" and "AUTORUN" strings NOT present, hold-repeat code compiled in (s_arrows symbol exists, Input_Tanmatsu_Pump compiled).
-- Autorun "mission" build 36bf44c: "Stack protection fault" in task 'mission'. Input_EventHandler(0x39) from helper task crashed at 13.5s. Engine input code (Input_EventHandler, Input_HandleInput) is not thread-safe: modifies global state (s_input_extendedKey, s_activeInputMap) without synchronization. Two tasks calling Input_EventHandler concurrently corrupts the input queue or overflows the task stack.
+- Autorun "mission" build 36bf44c: "Stack protection fault" (MCAUSE 0x1b) in 4096-byte helper task. Space key in intro goes deeper into engine; task stack overflowed. Cause = stack overflow, not thread safety.
+- Autorun "mission" build 0c61e87 (pump-based script): no crash, "AUTORUN done" at 93s, frame rate 408-420 fps. gameMode progressed 0 (GM_MENU) → 3 (GM_PICKHOUSE) → 2 (GM_RESTART). Menu click worked, house click worked, scenario loading began. Mentat PROCEED clicks at (180,180) did not advance past GM_RESTART; script ended before scenario fully loaded.
 
-**Blocker:** MCAUSE 0x1b = stack overflow of 4096-byte helper task. The task had too little stack for engine calls; Input_EventHandler in the intro goes deeper than arrow keys. Fix: run the script inside Input_Tanmatsu_Pump() (game task's stack), not a separate task.
+**Mission autorun result:** Reached GM_RESTART (scenario loading). Menu and house picker clicks worked. Mentat dialog progression incomplete; script ended at 42.5s, autorun continued to 90s.
 
 ## Questions for the human
 
