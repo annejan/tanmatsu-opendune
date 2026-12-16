@@ -18,9 +18,9 @@ Port of Dune II (Westwood, 1993) to the Tanmatsu badge, using OpenDUNE
 **Results 2026-12-16:**
 - Autorun "play", 60s, volume 15: Frame rate 425-436 frames in 10s (42.5-43.6 fps), avg 12.3-12.9ms/tick, max 21ms. Game played intro sequence with sound effects (8 "Sound finished" messages).
 - Release build: 749K, "KEYS test" and "AUTORUN" strings NOT present, hold-repeat code compiled in (s_arrows symbol exists, Input_Tanmatsu_Pump compiled).
-- Autorun "mission": crash, "Illegal instruction" in task 'mission'. Build ccf8134 added autorun-running marker file to catch previous crash and return to launcher.
+- Autorun "mission" build ff22534: gameMode stayed 0 (GM_MENU) throughout; Mouse_EventHandler clicks did not reach engine menu. Marker guard worked: autorun-running deleted, launcher back. Old crash log confirmed: build 7c6611c crashed with "Illegal instruction" task 'mission'.
 
-Step 2 (broker): mission task must not call engine functions directly. Read Mouse_EventHandler input/mouse.c:77 — safe to call from helper task (same as Input_EventHandler). Need to click through menu: widget 21, Atreides at (16,56), Ordo at (112,56), Harkonnen at (208,56) from gui/gui.c:1786-1790. Log g_gameMode every 2s to trace progress.
+Step 2 blocker: Mouse_EventHandler calls from helper task do not trigger menu clicks. Engine GameLoop_HandleEvents reads Input_Wait() for keyboard, g_mouseClickX/Y for mouse range check, but g_mouseClickX/Y not set by Mouse_EventHandler alone. Need to set g_mouseClickX/Y or use Input_EventHandler with scancode.
 
 ## Questions for the human
 
