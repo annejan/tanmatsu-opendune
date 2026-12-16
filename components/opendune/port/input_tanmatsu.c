@@ -80,7 +80,6 @@ static void autorun_keys_task(void* arg) {
     vTaskDelay(pdMS_TO_TICKS(10000));  // 10 s after start
     ESP_LOGI(TAG, "KEYS test: arrow keys");
     // Test four arrows: UP, LEFT, RIGHT, DOWN (extended scancode prefix 0xE0).
-    extern uint16 g_mouseX, g_mouseY;
     for (uint8_t i = 0; i < 4; i++) {
         uint32_t sc = 0xE048;  // UP
         if (i == 1) sc = 0xE04B;  // LEFT
