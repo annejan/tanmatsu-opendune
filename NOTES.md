@@ -3,6 +3,18 @@
 Port of Dune II (Westwood, 1993) to the Tanmatsu badge, using OpenDUNE
 (GPL-2.0, C89 + SDL2) as the engine.
 
+## For the human, morning of 2026-12-16
+
+**Commits since bb9c4b6 (not in 0.1.0 release build):**
+- Hold-repeat for arrow keys: 1,2,4,8 pixel steps as you hold (350,400,600,800ms thresholds). At 50ms repeat (after 2s), 8px = 160 px/s, about 2s to cross 320px screen.
+- Frame rate measurement: 400 frames in 10s (40 fps), avg 8.4-12.5ms per Video_Tick, max 21ms.
+- AUTORUN exit works: log.txt on card contains "AUTORUN done" after 40s run. Only human can judge whether hold-repeat feels right with these step sizes; changes are for 0.1.1, not 0.1.0.
+
+**What only a human can judge:**
+- Does the hold-repeat feel good? Steps: 1px until 400ms, 2px until 600ms, 4px until 800ms, 8px after. At max repeat (50ms gap) that is 160 px/s.
+- Is 40 fps acceptable for gameplay? (avg 8.4ms/tick during intro, 12.5ms/tick during gameplay with sound)
+- Should the step sizes be different? Current: 1,2,4,8. Alternative: 1,2,4,8,16 or 2,4,8,16.
+
 ## Questions for the human
 
 - Volume-60 test runs for music: this run (commit dc3f659, gain 12x, peak 32768) is run 1 of 2 allowed. Run 2 pending. After that, back to volume 15.
