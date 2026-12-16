@@ -164,30 +164,69 @@ static void autorun_keys_task(void* arg) {
 static void autorun_mission_task(void* arg) {
     (void)arg;
     ESP_LOGE(TAG, "MISSION task started");
-    vTaskDelay(pdMS_TO_TICKS(10000));  // 10 s after start, let engine boot to menu
-    ESP_LOGE(TAG, "MISSION: gameMode %d, scenario %d", g_gameMode, g_scenarioID);
+    
+    // Wait for engine boot to intro animation
+    vTaskDelay(pdMS_TO_TICKS(10000));
+    ESP_LOGE(TAG, "MISSION: initial gameMode %d, scenario %d", g_gameMode, g_scenarioID);
+    
+    // Skip intro: press space (0x39), then release (0xB9)
+    ESP_LOGE(TAG, "MISSION: pressing space to skip intro");
+    Input_EventHandler(0x39);
+    vTaskDelay(pdMS_TO_TICKS(100));
+    Input_EventHandler(0xB9);
+    vTaskDelay(pdMS_TO_TICKS(3000));
+    
+    ESP_LOGE(TAG, "MISSION: after intro skip, gameMode %d", g_gameMode);
+    
     // Click "Play a game" on the menu. Widget 21, first item.
-    // yBase = 160 - (height * lineHeight / 2); first item at top + 0*lineHeight.
-    // g_curWidgetYBase from opendune.c:798. Click at y = g_curWidgetYBase + yBase.
-    uint16 clickY = g_curWidgetYBase + 160 - ((4 * g_fontCurrent->height) >> 1);
-    ESP_LOGE(TAG, "MISSION: clicking Play a game at y=%d", clickY);
-    Mouse_EventHandler(160, clickY, true, false);  // Left click
+    // g_curWidgetYBase set at opendune.c:798, used to position widget text.
+    // Main menu has 3-5 items; first is "Play a game".
+    ESP_LOGE(TAG, "MISSION: clicking Play a game");
+    uint16 yBase = g_curWidgetYBase + 160;
+    ESP_LOGE(TAG, "MISSION: yBase=%d", yBase);
+    
+    Mouse_EventHandler(160, yBase, false, false);  // move
+    vTaskDelay(pdMS_TO_TICKS(200));
+    uint16 in = Mouse_CheckButtons(0x01);  // left down
+    if (in != 0x2D) Input_HandleInput(in);
+    vTaskDelay(pdMS_TO_TICKS(200));
+    in = Mouse_CheckButtons(0x00);  // left up
+    if (in != 0x2D) Input_HandleInput(in);
+    
     vTaskDelay(pdMS_TO_TICKS(2000));
-    ESP_LOGE(TAG, "MISSION: gameMode %d after click", g_gameMode);
-    // Should now be GM_PICKHOUSE. Click Atreides at (16, 56) + widget offset.
-    // House widget at x=16, y=56, width=96, height=104. Center: (16+48, 56+52) = (64, 108).
+    ESP_LOGE(TAG, "MISSION: gameMode after Play a game click: %d", g_gameMode);
+    
+    // Now should be GM_PICKHOUSE. Click Atreides at (16, 56) + widget offset.
+    // GUI_PickHouse allocates widgets at (16,56), (112,56), (208,56) for A, O, H.
+    // Widget width=96, height=104, so center Atreides at (16+48, 56+52) = (64, 108).
     ESP_LOGE(TAG, "MISSION: clicking Atreides at (64, 108)");
-    Mouse_EventHandler(64, 108, true, false);
+    Mouse_EventHandler(64, 108, false, false);  // move
+    vTaskDelay(pdMS_TO_TICKS(200));
+    in = Mouse_CheckButtons(0x01);  // left down
+    if (in != 0x2D) Input_HandleInput(in);
+    vTaskDelay(pdMS_TO_TICKS(200));
+    in = Mouse_CheckButtons(0x00);  // left up
+    if (in != 0x2D) Input_HandleInput(in);
+    
     vTaskDelay(pdMS_TO_TICKS(2000));
-    ESP_LOGE(TAG, "MISSION: gameMode %d after house", g_gameMode);
+    ESP_LOGE(TAG, "MISSION: gameMode after Atreides click: %d", g_gameMode);
+    
     // Now should be GM_RESTART; engine will load scenario and show briefing.
-    // Click through mentat dialogs: widget at (168, 168).
+    // Click through mentat dialogs: widget at (168, 168) and (240, 168).
+    // GUI_Mentat_ShowDialog allocates widgets for PROCEED/REPEAT.
     ESP_LOGE(TAG, "MISSION: clicking through mentat dialogs");
     for (int i = 0; i < 5; i++) {
-        Mouse_EventHandler(200, 200, true, false);  // Click center of dialog
+        Mouse_EventHandler(200, 168, false, false);  // move to dialog area
+        vTaskDelay(pdMS_TO_TICKS(200));
+        in = Mouse_CheckButtons(0x01);  // left down
+        if (in != 0x2D) Input_HandleInput(in);
+        vTaskDelay(pdMS_TO_TICKS(200));
+        in = Mouse_CheckButtons(0x00);  // left up
+        if (in != 0x2D) Input_HandleInput(in);
         vTaskDelay(pdMS_TO_TICKS(2000));
         ESP_LOGE(TAG, "MISSION: dialog %d, gameMode %d", i, g_gameMode);
     }
+    
     ESP_LOGE(TAG, "MISSION: done, gameMode %d, scenario %d", g_gameMode, g_scenarioID);
     vTaskDelete(NULL);
 }
