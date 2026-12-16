@@ -42,6 +42,7 @@
 #include "input_tanmatsu.h"
 
 #include "esp_log.h"
+#include "esp_timer.h"
 
 #define OD_SCREEN_WIDTH  320
 #define OD_SCREEN_HEIGHT 200
@@ -56,6 +57,14 @@ static const char* TAG = "od-video";
 static uint8_t* s_framebuffer = NULL;  // L8 picture the engine draws into
 static uint32_t s_palette[256];         // ARGB8888 entries (0xAARRGGBB)
 static bool     s_initialized  = false;
+
+// Frame rate measurement (debug build only).
+#ifndef INPUT_TANMATSU_RELEASE
+static uint32_t s_frame_count = 0;
+static int64_t s_total_time_us = 0;
+static int64_t s_max_time_us = 0;
+static int64_t s_last_log_us = 0;
+#endif
 
 bool Video_Init(int screen_magnification, VideoScaleFilter filter)
 {
@@ -99,6 +108,10 @@ void Video_Tick(void)
 		return;
 	}
 
+#ifndef INPUT_TANMATSU_RELEASE
+	int64_t start_us = esp_timer_get_time();
+#endif
+
 	// Pump badge input into the engine before presenting. Single-threaded:
 	// Video_Tick runs on the engine thread via the timer, and Input_EventHandler
 	// is called directly (no injection layer). See NOTES.md "Build 3 input pump".
@@ -108,6 +121,29 @@ void Video_Tick(void)
 	// before the engine renders the next frame into it.
 	display_present_l8_async(s_framebuffer, s_palette);
 	display_present_wait();
+
+#ifndef INPUT_TANMATSU_RELEASE
+	int64_t end_us = esp_timer_get_time();
+	int64_t delta_us = end_us - start_us;
+	s_frame_count++;
+	s_total_time_us += delta_us;
+	if (delta_us > s_max_time_us) {
+		s_max_time_us = delta_us;
+	}
+	
+	// Log once every 10 seconds.
+	if (end_us - s_last_log_us >= 10000000) {  // 10 s in microseconds.
+		if (s_frame_count > 0) {
+			int64_t avg_us = s_total_time_us / s_frame_count;
+			ESP_LOGI(TAG, "Frame rate: %u frames in 10s, avg %lld us/tick, max %lld us", 
+			         s_frame_count, avg_us, s_max_time_us);
+		}
+		s_frame_count = 0;
+		s_total_time_us = 0;
+		s_max_time_us = 0;
+		s_last_log_us = end_us;
+	}
+#endif
 }
 
 void Video_SetPalette(void *palette, int from, int length)

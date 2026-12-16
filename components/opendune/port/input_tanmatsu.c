@@ -82,8 +82,6 @@ static void autorun_exit_task(void* arg) {
     vTaskDelay(pdMS_TO_TICKS(autorun_seconds * 1000));
     ESP_LOGE(TAG, "AUTORUN done");
     sdlog_sync();
-    // Let the writer task flush to the card before restarting.
-    vTaskDelay(pdMS_TO_TICKS(500));
     bsp_device_restart_to_launcher();
     // Should not reach here.
     while (1) { vTaskDelay(pdMS_TO_TICKS(1000)); }
@@ -266,13 +264,11 @@ void Input_Tanmatsu_Pump(void) {
 			if (repeat_gap_ms < ARROW_REPEAT_MIN_MS) repeat_gap_ms = ARROW_REPEAT_MIN_MS;
 		}
 		
-		// Growing step: 1 px for first 300ms, then 2, 4, 8, 16, 32 as time passes.
+		// Growing step: 1, 2, 4, 8 pixels as time passes (capped at 8 to avoid jumping over buttons).
 		int step = 1;
-		if (held_ms > 1000) step = 32;
-		else if (held_ms > 800) step = 16;
-		else if (held_ms > 600) step = 8;
-		else if (held_ms > 400) step = 4;
-		else if (held_ms > 350) step = 2;
+		if (held_ms > 800) step = 8;
+		else if (held_ms > 600) step = 4;
+		else if (held_ms > 400) step = 2;
 		
 		if ((now - s_arrows[i].last_repeat_tick) * portTICK_PERIOD_MS >= repeat_gap_ms) {
 			s_arrows[i].last_repeat_tick = now;
