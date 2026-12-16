@@ -8,6 +8,10 @@ Port of Dune II (Westwood, 1993) to the Tanmatsu badge, using OpenDUNE
 - Volume-60 test runs for music: this run (commit dc3f659, gain 12x, peak 32768) is run 1 of 2 allowed. Run 2 pending. After that, back to volume 15.
 - **RESOLVED 2026-12-16:** warcraft2.ad is out of the repository and out of its history (it is a file of another game; "Game files NEVER committed"). The music now reads `music.ad` from `/sd/opendune`; without it there is no music. A copy of the bank is in the git-ignored `data/music/`.
 - Amiga session keeps re-claiming badge mid-debug; user says it's mine when free.
+
+## Arrow-key cursor (2026-12-16)
+
+Arrow keys arrive as extended scancodes 0xE048/4B/4D/50. input_tanmatsu.c:152-157 splits them: 0xE0 sets `s_input_extendedKey` (input.c:183), then low byte (0x48 UP, 0x4B LEFT, 0x4D RIGHT, 0x50 DOWN). Engine translates via `s_translateExtendedMap` (input.c:82): 0x48→0x60, 0x4B→0x5C, 0x4D→0x66, 0x50→0x62. With MOUSE_EMUL (input_tanmatsu.c:80), input.c:440-449 catches these as numpad keys, moves g_mouseX/g_mouseY via data_0A9C table (input.c:444-459), fires Mouse_HandleMovement (mouse.c:331). Not tested by human yet.
 - BROKER: 2026-12-14 00:25 - OpenDUNE build 7 test (commit 9bbeb3b) showed I2S write timeout 2401 times in 60 s. Cause: pdMS_TO_TICKS(100) at 100 Hz tick rate = 10 ms timeout, but DMA buffer frees every 10.9 ms at 22050 Hz. Fix in build 8 (commit 734ec18): pass 200 ms directly. Need to test again once badge is free.
 - BROKER: 2026-12-14 01:16 - Badge held by DOSbox session (~12 min Quake + Doom run, claim says human approved deleting opendune, com.annejan.opendune, com.annejan.frotz from AppFS). Waiting.
 - **RESOLVED 2026-12-14 01:30:** Build 8 test successful. Log /tmp/opendune-log7.txt shows: DSP initialized 22050 Hz 16-bit stereo volume 15, USB mouse detected (Trust Wireless Mouse protocol MOUSE CONNECTED), audio playing (9 "Sound finished" messages), no I2S timeouts or errors. badge_listen at 01:27:31 showed -60 to -65 dBFS audio. Sound working at volume 15. USB mouse code alive but not tested by hand (nobody moved one tonight). Volume-60 run pending.
