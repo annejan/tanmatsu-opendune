@@ -11,7 +11,7 @@ Port of Dune II (Westwood, 1993) to the Tanmatsu badge, using OpenDUNE
 - BROKER: 2026-12-14 00:25 - OpenDUNE build 7 test (commit 9bbeb3b) showed I2S write timeout 2401 times in 60 s. Cause: pdMS_TO_TICKS(100) at 100 Hz tick rate = 10 ms timeout, but DMA buffer frees every 10.9 ms at 22050 Hz. Fix in build 8 (commit 734ec18): pass 200 ms directly. Need to test again once badge is free.
 - BROKER: 2026-12-14 01:16 - Badge held by DOSbox session (~12 min Quake + Doom run, claim says human approved deleting opendune, com.annejan.opendune, com.annejan.frotz from AppFS). Waiting.
 - **RESOLVED 2026-12-14 01:30:** Build 8 test successful. Log /tmp/opendune-log7.txt shows: DSP initialized 22050 Hz 16-bit stereo volume 15, USB mouse detected (Trust Wireless Mouse protocol MOUSE CONNECTED), audio playing (9 "Sound finished" messages), no I2S timeouts or errors. badge_listen at 01:27:31 showed -60 to -65 dBFS audio. Sound working at volume 15. USB mouse code alive but not tested by hand (nobody moved one tonight). Volume-60 run pending.
-- **RESOLVED 2026-12-14 01:58:** Volume-60 test successful. Log /tmp/opendune-log8.txt: DSP initialized volume 60, 7 "Sound finished" messages (34-63 s), no I2S timeouts. badge_listen recording: /home/annejan/.local/state/tanmatsu-badge/media/listen-20261214-015842-b5d0.wav (25 s starting at 22 s after app_start, -61 to -64 dBFS). Sound at volume 60 is audible (equal levels to volume 15).
+- **RESOLVED 2026-12-14 01:58:** Volume-60 test successful. Log /tmp/opendune-log8.txt: DSP initialized volume 60, 7 "Sound finished" messages (34-63 s), no I2S timeouts. badge_listen recording: ~/.local/state/tanmatsu-badge/media/listen-20261214-015842-b5d0.wav (25 s starting at 22 s after app_start, -61 to -64 dBFS). Sound at volume 60 is audible (equal levels to volume 15).
 - **BUILD 11 (commit 80ab84c, 2026-12-14 11:49):** Autorun exit task fix (moved out of input pump to own FreeRTOS task). Tone test run: user played Dune 2 with USB mouse, app ran ~6 min, engine returned unexpectedly. Log shows no AUTORUN messages, volume 15 (not 60). autorun-done.txt exists with "tone\n45\n60" (file was renamed, so autorun_read was called). Tone not proven by microphone (same deaf-to-level issue). USB mouse working (user played game). Sound playing (27+ "Sound finished" messages).
 - **BUILD 11 investigation (2026-12-14):** Code looks correct: autorun_read called, file renamed, but no ESP_LOGI("AUTORUN") messages and volume stayed at 15. Likely cause: Input_Tanmatsu_Init() runs after sdlog_start() (main.c:184 vs 233), so ESP_LOGI should log. But Autorun log line might be buffered or lost. Volume applied via DSP_Init reading Input_Tanmatsu_GetAutorunVolume, but autorun_volume static initialized to -1, only set by autorun_read. Next: add explicit log message when DSP_Init applies volume override, verify autorun_read is called and returns true.
 - **BROKER: 2026-12-14 19:51** - Badge held by Amiga session until 21:07. Queued with wait_seconds: 600.
@@ -41,9 +41,8 @@ Port of Dune II (Westwood, 1993) to the Tanmatsu badge, using OpenDUNE
 - Engine confirmed: OpenDUNE. Badge plugged in + claimed (2026-12-10).
 - Build 1 = eyes only (SD log, crash record, data-not-found screen,
   heartbeat). Confirmed "yes plz .. let's go".
-- Game files NEVER committed, only sourcecode. Extra data downloads on
-  human's machine (not in repo): Dune-II-Building-of-a-Dynasty DOS EN-FR-DE,
-  DOS EN, DOS EN-ES-IT disc image, DOS EN ISO, Amiga EN — all in ~/Downloads.
+- Game files NEVER committed, only sourcecode. Other copies of the game stay
+  on the human's machine, not in the repo.
   Current data/src/DUNE2 (the PAK files of version 1.07) is sufficient for OpenDUNE.
 
 ## Decisions
