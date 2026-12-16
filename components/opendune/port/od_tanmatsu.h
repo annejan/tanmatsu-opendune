@@ -1,5 +1,5 @@
 // SPDX-FileCopyrightText: 2026 Anne Jan Brouwer
-// SPDX-License-Identifier: GPL-3.0-or-later
+// SPDX-License-Identifier: GPL-2.0-or-later
 //
 // Where the port finds things on the badge. Upstream OpenDUNE takes its data
 // directory from DUNE_DATA_DIR (src/file.c:36, default "DATA" or "./data");

@@ -1,5 +1,5 @@
 // SPDX-FileCopyrightText: 2026 Anne Jan Brouwer
-// SPDX-License-Identifier: GPL-3.0-or-later
+// SPDX-License-Identifier: GPL-2.0-or-later
 //
 // Input pump for the Tanmatsu badge: drain the BSP queue into the engine's
 // Input_EventHandler. Design in NOTES.md "Build 3 input pump".

@@ -1,5 +1,5 @@
 // SPDX-FileCopyrightText: 2026 Anne Jan Brouwer
-// SPDX-License-Identifier: GPL-3.0-or-later
+// SPDX-License-Identifier: GPL-2.0-or-later
 //
 // Video driver for the Tanmatsu badge: the engine's 320x200 8-bit picture
 // goes straight to the panel through display.c, which turns it into RGB565

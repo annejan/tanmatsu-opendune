@@ -1,5 +1,5 @@
 // SPDX-FileCopyrightText: 2026 Anne Jan Brouwer
-// SPDX-License-Identifier: GPL-3.0-or-later
+// SPDX-License-Identifier: GPL-2.0-or-later
 //
 // DSP sound driver for the Tanmatsu badge: replaces dsp_none.c (silent stub).
 // The engine calls DSP_Play() with 8-bit unsigned PCM from Creative VOC files;

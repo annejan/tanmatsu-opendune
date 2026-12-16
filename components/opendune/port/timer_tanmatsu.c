@@ -1,5 +1,5 @@
 // SPDX-FileCopyrightText: 2026 Anne Jan Brouwer
-// SPDX-License-Identifier: GPL-3.0-or-later
+// SPDX-License-Identifier: GPL-2.0-or-later
 //
 // Timer for the Tanmatsu badge: a faithful copy of opendune/src/timer.c,
 // which is excluded from the build and replaced by this file (CMakeLists.txt

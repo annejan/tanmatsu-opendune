@@ -1,5 +1,5 @@
 // SPDX-FileCopyrightText: 2026 Anne Jan Brouwer
-// SPDX-License-Identifier: GPL-3.0-or-later
+// SPDX-License-Identifier: GPL-2.0-or-later
 //
 // A USB mouse for both engines. usb_mouse_start() starts the USB host (the
 // port kit's tpk_badge_hid) 3 s later, from a task of its own; a USB

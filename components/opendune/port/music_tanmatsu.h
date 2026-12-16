@@ -1,5 +1,5 @@
 // SPDX-FileCopyrightText: 2026 Anne Jan Brouwer
-// SPDX-License-Identifier: GPL-3.0-or-later
+// SPDX-License-Identifier: GPL-2.0-or-later
 //
 // Music mixing hook between the MIDI driver (midi_tanmatsu.c, which feeds the
 // OPL3) and the DSP audio task (dsp_tanmatsu.c, which writes the I2S).

@@ -1,5 +1,5 @@
 // SPDX-FileCopyrightText: 2026 Anne Jan Brouwer
-// SPDX-License-Identifier: GPL-3.0-or-later
+// SPDX-License-Identifier: GPL-2.0-or-later
 //
 // See od_crashlog.h. esp_panic_handler is wrapped (-Wl,--wrap=esp_panic_handler,
 // as the ESP-IDF documentation describes): record, then hand over. Release
