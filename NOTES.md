@@ -18,6 +18,7 @@ Port of Dune II (Westwood, 1993) to the Tanmatsu badge, using OpenDUNE
 **Results 2026-12-16:**
 - Autorun "play", 60s, volume 15: Frame rate 425-436 frames in 10s (42.5-43.6 fps), avg 12.3-12.9ms/tick, max 21ms. Game played intro sequence with sound effects (8 "Sound finished" messages).
 - Release build: 749K, "KEYS test" and "AUTORUN" strings NOT present, hold-repeat code compiled in (s_arrows symbol exists, Input_Tanmatsu_Pump compiled).
+- Autorun "mission": app ran but AUTORUN exit task never fired (app at 583s and counting). autorun.txt not read—renamed in previous run, or mission task crashed. Build 7c6611c has mission task that sets g_playerHouseID=HOUSE_ATREIDES, g_scenarioID=1, calls Game_LoadScenario, then GUI_Mentat_ShowBriefing. Need to test in fresh claim.
 
 ## Questions for the human
 
