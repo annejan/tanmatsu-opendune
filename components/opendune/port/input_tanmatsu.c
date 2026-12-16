@@ -107,15 +107,16 @@ static void autorun_keys_task(void* arg) {
     
     // Test hold-repeat: set the arrow state and let the pump's repeat logic fire.
     vTaskDelay(pdMS_TO_TICKS(2000));
-    ESP_LOGE(TAG, "KEYS test: hold-repeat RIGHT 2s");
+    ESP_LOGE(TAG, "KEYS test: hold-repeat RIGHT 2.5s");
+    g_mouseX = 0;  // Start from left edge to measure full movement.
     int x_before = g_mouseX;
     TickType_t start = xTaskGetTickCount();
     // Simulate holding RIGHT: set press_tick so the pump's repeat logic fires.
     s_arrows[2].press_tick = xTaskGetTickCount();
     s_arrows[2].last_repeat_tick = xTaskGetTickCount();
     s_arrows[2].arrow_scancode = 0x4D;  // RIGHT
-    // Let the pump's repeat fire for 2 seconds.
-    vTaskDelay(pdMS_TO_TICKS(2000));
+    // Let the pump's repeat fire for 2.5 seconds.
+    vTaskDelay(pdMS_TO_TICKS(2500));
     s_arrows[2].press_tick = 0;  // Release
     vTaskDelay(pdMS_TO_TICKS(500));
     int x_after = g_mouseX;
