@@ -51,6 +51,25 @@ static arrow_hold_t s_arrows[4]; // UP, LEFT, RIGHT, DOWN (index 0-3)
 // Unattended test: autorun.txt controls how long the app runs.
 static int autorun_volume = -1;
 static char autorun_what[32] = "";
+static bool autorun_active = false;
+static unsigned autorun_seconds = 0;
+static TickType_t autorun_start_ticks = 0;
+
+// Step 1: autorun-running marker file to prevent orphaned app after crash.
+static void autorun_marker_create(void) {
+    FILE *f = fopen("/sd/opendune/autorun-running", "w");
+    if (f) fclose(f);
+}
+
+static void autorun_marker_delete(void) {
+    remove("/sd/opendune/autorun-running");
+}
+
+static bool autorun_marker_check(void) {
+    FILE *f = fopen("/sd/opendune/autorun-running", "r");
+    if (f) { fclose(f); return true; }
+    return false;
+}
 
 static bool autorun_read(char *what, size_t size, unsigned *seconds) {
     FILE *f = fopen("/sd/opendune/autorun.txt", "r");
@@ -73,9 +92,16 @@ static bool autorun_read(char *what, size_t size, unsigned *seconds) {
     return ok && what[0] != '\0';
 }
 
-static bool autorun_active = false;
-static unsigned autorun_seconds = 0;
-static TickType_t autorun_start_ticks = 0;
+// Check for an unfinished autorun run from a previous crash.
+static void autorun_check_crashed(void) {
+    if (autorun_marker_check()) {
+        autorun_marker_delete();
+        sdlog_printf("previous autorun run did not finish: back to the launcher");
+        sdlog_sync();
+        vTaskDelay(pdMS_TO_TICKS(500));  // Let SD writer flush
+        bsp_device_restart_to_launcher();
+    }
+}
 #endif
 
 #ifndef INPUT_TANMATSU_RELEASE
@@ -89,6 +115,7 @@ static void autorun_exit_task(void* arg) {
     // wakes after a 200ms delay, drains the ring, and flushes. Without this
     // wait the restart may beat the writer to the card.
     vTaskDelay(pdMS_TO_TICKS(500));
+    autorun_marker_delete();
     bsp_device_restart_to_launcher();
     // Should not reach here.
     while (1) { vTaskDelay(pdMS_TO_TICKS(1000)); }
@@ -157,8 +184,11 @@ void Input_Tanmatsu_Init(void) {
 #ifndef INPUT_TANMATSU_RELEASE
 	char what[32] = "";
 	unsigned seconds = 0;
+	// Check for crashed autorun run from previous boot
+	autorun_check_crashed();
 	if (autorun_read(what, sizeof(what), &seconds)) {
 		autorun_active = true;
+		autorun_marker_create();
 		autorun_seconds = seconds;
 		autorun_start_ticks = xTaskGetTickCount();
 		ESP_LOGI(TAG, "AUTORUN armed for %u seconds", seconds);
