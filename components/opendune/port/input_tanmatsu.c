@@ -264,11 +264,19 @@ void Input_Tanmatsu_Pump(void) {
 			if (repeat_gap_ms < ARROW_REPEAT_MIN_MS) repeat_gap_ms = ARROW_REPEAT_MIN_MS;
 		}
 		
+		// Growing step: 1 px for first 300ms, then 2, 4, 8 as time passes.
+		int step = 1;
+		if (held_ms > 1500) step = 8;
+		else if (held_ms > 1000) step = 4;
+		else if (held_ms > 700) step = 2;
+		
 		if ((now - s_arrows[i].last_repeat_tick) * portTICK_PERIOD_MS >= repeat_gap_ms) {
 			s_arrows[i].last_repeat_tick = now;
 			// Send repeat: Input_EventHandler will translate it.
-			Input_EventHandler(0xE0);
-			Input_EventHandler(s_arrows[i].arrow_scancode);
+			for (int j = 0; j < step; j++) {
+				Input_EventHandler(0xE0);
+				Input_EventHandler(s_arrows[i].arrow_scancode);
+			}
 		}
 	}
 }
