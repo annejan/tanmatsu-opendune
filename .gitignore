@@ -4,7 +4,6 @@
 /sdkconfig
 /sdkconfig.old
 sdkconfig_*
-/dependencies.lock
 managed_components/
 /esp-idf
 /esp-idf-tools

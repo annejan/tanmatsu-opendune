@@ -1,0 +1,92 @@
+version = 1
+
+# OpenDUNE for Tanmatsu: the engine is OpenDUNE, under the GPL version 2.
+# The port is under the GPL version 2 or later, and the app as a whole under
+# the GPL version 2. The root LICENSE file explains this and has the text.
+# Source files carry their own SPDX headers; this file covers the rest.
+#
+# When more than one entry matches a file, the last one counts. So the
+# entries go from the whole to the part.
+
+# The app, its build glue and its metadata.
+[[annotations]]
+path = [
+    "main/**",
+    "metadata/**",
+    "components/opendune/**",
+    "components/usb_mouse/**",
+    "tools/**",
+    "README.md",
+    "NOTES.md",
+    "REUSE.toml",
+    ".gitmodules",
+    ".github/**",
+]
+precedence = "closest"
+SPDX-FileCopyrightText = "2026 Anne Jan Brouwer"
+SPDX-License-Identifier = "GPL-2.0-or-later"
+
+# The licence text.
+[[annotations]]
+path = ["LICENSE", "metadata/LICENSE"]
+precedence = "override"
+SPDX-FileCopyrightText = ["1989, 1991 Free Software Foundation, Inc.", "2026 Anne Jan Brouwer"]
+SPDX-License-Identifier = "GPL-2.0-only"
+
+# The icons are original art, drawn by tools/make_icons.py.
+[[annotations]]
+path = "metadata/icon*.png"
+precedence = "override"
+SPDX-FileCopyrightText = "2026 Anne Jan Brouwer"
+SPDX-License-Identifier = "CC0-1.0"
+
+# OpenDUNE, a git submodule: https://github.com/OpenDUNE/OpenDUNE
+# Its README says the GNU General Public License version 2.0; the sources
+# carry no licence header: taken here as version 2 only.
+[[annotations]]
+path = "opendune/**"
+precedence = "override"
+SPDX-FileCopyrightText = "The OpenDUNE developers"
+SPDX-License-Identifier = "GPL-2.0-only"
+
+# ymfm, the OPL3 emulation: https://github.com/aaronsgiles/ymfm
+# A copy of its src/ folder and its LICENSE file.
+[[annotations]]
+path = "components/opl/ymfm/**"
+precedence = "override"
+SPDX-FileCopyrightText = "2021 Aaron Giles"
+SPDX-License-Identifier = "BSD-3-Clause"
+
+# ESP-IDF's PPA driver with an 8-bit colour look-up table added. The sources
+# carry Espressif's SPDX headers; this covers the build file.
+[[annotations]]
+path = "components/esp_driver_ppa/CMakeLists.txt"
+precedence = "override"
+SPDX-FileCopyrightText = ["2023-2026 Espressif Systems (Shanghai) CO LTD", "2026 Anne Jan Brouwer"]
+SPDX-License-Identifier = "Apache-2.0"
+
+# USB HID host for mice and keyboards, from tanmatsu-port-kit. The sources
+# carry their own SPDX headers.
+[[annotations]]
+path = "components/tpk_badge_hid/**"
+precedence = "closest"
+SPDX-FileCopyrightText = "2025 Badge.Team"
+SPDX-License-Identifier = "MIT"
+
+# The build scaffolding comes from Nicolai Electronics' tanmatsu-template,
+# which is CC0-1.0.
+[[annotations]]
+path = [
+    "Makefile",
+    "CMakeLists.txt",
+    "dependencies.lock",
+    ".gitignore",
+    "partition_tables/**",
+    "sdkconfigs/**",
+    "main/CMakeLists.txt",
+    "main/idf_component.yml",
+    "components/opendune/CMakeLists.txt",
+]
+precedence = "override"
+SPDX-FileCopyrightText = ["2024 Nicolai Electronics", "2026 Anne Jan Brouwer"]
+SPDX-License-Identifier = "CC0-1.0"

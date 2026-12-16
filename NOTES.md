@@ -44,14 +44,13 @@ Port of Dune II (Westwood, 1993) to the Tanmatsu badge, using OpenDUNE
 - Game files NEVER committed, only sourcecode. Extra data downloads on
   human's machine (not in repo): Dune-II-Building-of-a-Dynasty DOS EN-FR-DE,
   DOS EN, DOS EN-ES-IT disc image, DOS EN ISO, Amiga EN — all in ~/Downloads.
-  Current data/src/DUNE2 (freeware PAKs) is sufficient for OpenDUNE.
+  Current data/src/DUNE2 (the PAK files of version 1.07) is sufficient for OpenDUNE.
 
 ## Decisions
 
 - Engine: OpenDUNE, pinned as submodule `opendune/` (upstream unmodified).
-- Game data: `~/Downloads/dune-2-mr-abandonware.zip` → `data/src/DUNE2`
-  (freeware release: DUNE.PAK, ENGLISH.PAK, SCENARIO.PAK, …). Data never
-  committed; human owns it.
+- Game data: the human's copy of Dune II 1.07, unpacked to `data/src/DUNE2`
+  (DUNE.PAK, ENGLISH.PAK, SCENARIO.PAK, …). Data never committed.
 - Closest sibling port: tanmatsu-redalert (Vanilla Conquer, Westwood-era
   SDL2 engine). Scaffold taken from it: components/<engine>/ shim + port,
   main/ with crash log, sdlog, usb mouse.

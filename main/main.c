@@ -1,5 +1,5 @@
 // SPDX-FileCopyrightText: 2026 Anne Jan Brouwer
-// SPDX-License-Identifier: GPL-3.0-or-later
+// SPDX-License-Identifier: GPL-2.0-or-later
 //
 // OpenDUNE for Tanmatsu, build 1: eyes only. Brings up the badge, finds the
 // game data on the SD card, keeps a log and a crash record on the card, and
@@ -204,7 +204,7 @@ void app_main(void) {
 
     if (!file_exists(OD_DATA_DIR "/DUNE.PAK")) {
         fatal_message("Game data not found.\n\n"
-                      "Copy the freeware Dune II PAK set\n"
+                      "Copy the PAK files of your Dune II 1.07\n"
                       "(DUNE.PAK, ENGLISH.PAK, SCENARIO.PAK, ...)\n"
                       "to " OD_CARD_DIR " on the SD card.");
         return;
