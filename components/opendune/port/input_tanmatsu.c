@@ -77,22 +77,23 @@ static void autorun_exit_task(void* arg) {
 
 static void autorun_keys_task(void* arg) {
     (void)arg;
+    ESP_LOGE(TAG, "KEYS task started");
     vTaskDelay(pdMS_TO_TICKS(10000));  // 10 s after start
-    ESP_LOGI(TAG, "KEYS test: arrow keys");
+    ESP_LOGE(TAG, "KEYS test: arrow keys");
     // Test four arrows: UP, LEFT, RIGHT, DOWN (extended scancode prefix 0xE0).
     for (uint8_t i = 0; i < 4; i++) {
         uint32_t sc = 0xE048;  // UP
         if (i == 1) sc = 0xE04B;  // LEFT
         if (i == 2) sc = 0xE04D;  // RIGHT
         if (i == 3) sc = 0xE050;  // DOWN
-        ESP_LOGI(TAG, "KEYS test: arrow %d before: mouse=(%d,%d)", i, g_mouseX, g_mouseY);
+        ESP_LOGE(TAG, "KEYS test: arrow %d before: mouse=(%d,%d)", i, g_mouseX, g_mouseY);
         Input_EventHandler(0xE0);
         Input_EventHandler((uint8_t)(sc & 0x7F));
         vTaskDelay(pdMS_TO_TICKS(500));
-        ESP_LOGI(TAG, "KEYS test: arrow %d after: mouse=(%d,%d)", i, g_mouseX, g_mouseY);
+        ESP_LOGE(TAG, "KEYS test: arrow %d after: mouse=(%d,%d)", i, g_mouseX, g_mouseY);
     }
     vTaskDelay(pdMS_TO_TICKS(10000));
-    ESP_LOGI(TAG, "KEYS test: done");
+    ESP_LOGE(TAG, "KEYS test: done");
 }
 #endif
 
