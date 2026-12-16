@@ -18,7 +18,9 @@ Port of Dune II (Westwood, 1993) to the Tanmatsu badge, using OpenDUNE
 **Results 2026-12-16:**
 - Autorun "play", 60s, volume 15: Frame rate 425-436 frames in 10s (42.5-43.6 fps), avg 12.3-12.9ms/tick, max 21ms. Game played intro sequence with sound effects (8 "Sound finished" messages).
 - Release build: 749K, "KEYS test" and "AUTORUN" strings NOT present, hold-repeat code compiled in (s_arrows symbol exists, Input_Tanmatsu_Pump compiled).
-- Autorun "mission": app ran but AUTORUN exit task never fired (app at 583s and counting). autorun.txt not read—renamed in previous run, or mission task crashed. Build 7c6611c has mission task that sets g_playerHouseID=HOUSE_ATREIDES, g_scenarioID=1, calls Game_LoadScenario, then GUI_Mentat_ShowBriefing. Need to test in fresh claim.
+- Autorun "mission": crash, "Illegal instruction" in task 'mission'. Build ccf8134 added autorun-running marker file to catch previous crash and return to launcher.
+
+Step 2 (broker): mission task must not call engine functions directly. Read Mouse_EventHandler input/mouse.c:77 — safe to call from helper task (same as Input_EventHandler). Need to click through menu: widget 21, Atreides at (16,56), Ordo at (112,56), Harkonnen at (208,56) from gui/gui.c:1786-1790. Log g_gameMode every 2s to trace progress.
 
 ## Questions for the human
 
