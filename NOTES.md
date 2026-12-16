@@ -19,7 +19,7 @@ Port of Dune II (Westwood, 1993) to the Tanmatsu badge, using OpenDUNE
 - Autorun "play", 60s, volume 15: Frame rate 425-436 frames in 10s (42.5-43.6 fps), avg 12.3-12.9ms/tick, max 21ms. Game played intro sequence with sound effects (8 "Sound finished" messages).
 - Release build: 749K, "KEYS test" and "AUTORUN" strings NOT present, hold-repeat code compiled in (s_arrows symbol exists, Input_Tanmatsu_Pump compiled).
 - Autorun "mission" build 36bf44c: "Stack protection fault" (MCAUSE 0x1b) in 4096-byte helper task. Space key in intro goes deeper into engine; task stack overflowed. Cause = stack overflow, not thread safety.
-- Autorun "mission" build 0c61e87 (pump-based script): no crash, "AUTORUN done" at 93s, frame rate 408-420 fps. gameMode progressed 0 (GM_MENU) → 3 (GM_PICKHOUSE) → 2 (GM_RESTART). Menu click worked, house click worked, scenario loading began. Mentat PROCEED clicks at (180,180) did not advance past GM_RESTART; script ended before scenario fully loaded.
+- Autorun "mission" build 0c61e87 (pump-based script): no crash, "AUTORUN done" at 93s, frame rate 408-420 frames in 10 s (41-42 fps). gameMode progressed 0 (GM_MENU) → 3 (GM_PICKHOUSE) → 2 (GM_RESTART). Menu click worked, house click worked, scenario loading began. Mentat PROCEED clicks at (180,180) did not advance past GM_RESTART; script ended before scenario fully loaded.
 
 **Mission autorun result:** Reached GM_RESTART (scenario loading). Menu and house picker clicks worked. Mentat dialog progression incomplete; script ended at 42.5s, autorun continued to 90s.
 
