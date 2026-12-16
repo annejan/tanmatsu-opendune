@@ -14,6 +14,9 @@
 #include <stdbool.h>  // First, so `bool` is _Bool; engine types.h typedef skipped.
 #include <stdint.h>
 #include <stdio.h>
+#include <string.h>
+#include <sys/stat.h>
+#include <sys/types.h>
 
 #include "sdlog.h"
 #include "types.h"  // Engine typedefs: uint8, uint16, uint32, bool.
@@ -89,6 +92,38 @@ static bool autorun_read(char *what, size_t size, unsigned *seconds) {
     if (ok) {
         snprintf(autorun_what, sizeof(autorun_what), "%s", what);
         ESP_LOGI(TAG, "AUTORUN start: %s, %u s, volume %d", what, *seconds, autorun_volume);
+    }
+    if (ok && strcmp(what, "mission") == 0) {
+        // The mission run needs past the Mentat PROCEED dialog (build 0c61e87:
+        // clicks at (180,180) did not advance). The engine skips it via
+        // g_debugSkipDialogs (opendune.c:1049), read from the [opendune]
+        // section of opendune.ini (inifile.c:201, ini.c:31). The ini loads
+        // after Input_Tanmatsu_Init() (Input_Tanmatsu_Init at main.c:233,
+        // Load_IniFile at opendune.c:1304), so writing the file here is in
+        // time. Merge: keep any key the player already set.
+        const char* ini_dir  = "/sd/opendune/.config/opendune";
+        char ini_path[128];
+        snprintf(ini_path, sizeof(ini_path), "%s/opendune.ini", ini_dir);
+        mkdir(ini_dir, 0777);
+        FILE* fi = fopen(ini_path, "r");
+        char buf[512]; size_t len = 0;
+        if (fi) {
+            len = fread(buf, 1, sizeof(buf) - 1, fi);
+            buf[len] = '\0';
+            fclose(fi);
+        }
+        bool has_key = strstr(buf, "debug_skip_dialogs") != NULL;
+        if (!has_key) {
+            FILE* fo = fopen(ini_path, "w");
+            if (fo) {
+                if (len > 0) fwrite(buf, 1, len, fo);
+                fputs("\n[opendune]\ndebug_skip_dialogs = 1\n", fo);
+                fclose(fo);
+                ESP_LOGI(TAG, "mission: wrote %s debug_skip_dialogs = 1", ini_path);
+            }
+        } else {
+            ESP_LOGI(TAG, "mission: %s already sets debug_skip_dialogs", ini_path);
+        }
     }
     return ok && what[0] != '\0';
 }
