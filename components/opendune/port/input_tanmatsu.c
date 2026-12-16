@@ -82,6 +82,10 @@ static void autorun_exit_task(void* arg) {
     vTaskDelay(pdMS_TO_TICKS(autorun_seconds * 1000));
     ESP_LOGE(TAG, "AUTORUN done");
     sdlog_sync();
+    // sdlog_sync() only sets a flag and notifies the writer task; the writer
+    // wakes after a 200ms delay, drains the ring, and flushes. Without this
+    // wait the restart may beat the writer to the card.
+    vTaskDelay(pdMS_TO_TICKS(500));
     bsp_device_restart_to_launcher();
     // Should not reach here.
     while (1) { vTaskDelay(pdMS_TO_TICKS(1000)); }
