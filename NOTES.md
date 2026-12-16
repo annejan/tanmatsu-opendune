@@ -12,8 +12,12 @@ Port of Dune II (Westwood, 1993) to the Tanmatsu badge, using OpenDUNE
 
 **What only a human can judge:**
 - Does the hold-repeat feel good? Steps: 1px until 400ms, 2px until 600ms, 4px until 800ms, 8px after. At max repeat (50ms gap) that is 160 px/s.
-- Is 40 fps acceptable for gameplay? (avg 8.4ms/tick during intro, 12.5ms/tick during gameplay with sound)
+- Is 40 fps acceptable for gameplay? (avg 12.3-12.9ms/tick during "play" autorun, not intro)
 - Should the step sizes be different? Current: 1,2,4,8. Alternative: 1,2,4,8,16 or 2,4,8,16.
+
+**Results 2026-12-16:**
+- Autorun "play", 60s, volume 15: Frame rate 425-436 frames in 10s (42.5-43.6 fps), avg 12.3-12.9ms/tick, max 21ms. Game played intro sequence with sound effects (8 "Sound finished" messages).
+- Release build: 749K, "KEYS test" and "AUTORUN" strings NOT present, hold-repeat code compiled in (s_arrows symbol exists, Input_Tanmatsu_Pump compiled).
 
 ## Questions for the human
 
