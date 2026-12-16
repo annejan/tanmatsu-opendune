@@ -187,7 +187,7 @@ checkbuildenv:
 # Building
 
 .PHONY: build
-build: check-sdk icons checkbuildenv
+build: check-sdk checkbuildenv
 	source "$(IDF_SOURCE)" >/dev/null && idf.py $(IDF_PARAMS) build
 
 .PHONY: reconfigure
@@ -254,8 +254,9 @@ size-files:
 format:
 	find main/ components/opendune/port/ -iname '*.h' -o -iname '*.c' | xargs clang-format -i
 
-# Icons: placeholder for now (see tools/make_icons.py), replaced by art
-# when the launcher icon is designed.
+# Icons: drawn by tools/make_icons.py (needs Pillow). The PNGs are in the
+# repository, so a build does not draw them again: run "make icons" after a
+# change to the script.
 .PHONY: icons
 icons:
 	python3 tools/make_icons.py
