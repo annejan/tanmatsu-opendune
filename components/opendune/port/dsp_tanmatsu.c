@@ -33,7 +33,8 @@ static char const TAG[] = "dsp";
 static i2s_chan_handle_t i2s_handle = NULL;
 static volatile bool running = false;
 static TaskHandle_t audio_task_handle = NULL;
-static int volume = 15;  // Default; overridden by autorun.txt third line in debug builds.
+static int volume = 100;  // Percent 0-100, as bsp_audio_set_volume wants. Overridden by
+                          // the third line of autorun.txt in debug builds.
 static volatile bool tone_mode = false;  // Test: 1000 Hz sine for 2 s.
 
 static uint8_t *play_buffer = NULL;
@@ -209,10 +210,17 @@ bool DSP_Init(void) {
         }
     }
 
-    // bsp_audio_set_volume takes a float 0.0-1.0.
-    bsp_audio_set_volume((float)volume / 100.0f);
-    ESP_LOGI(TAG, "Set volume to %d", volume);
+    // bsp_audio_set_volume takes a percentage 0-100 (BSP calls it with 50.0),
+    // NOT a 0.0-1.0 fraction. Passing 0.6 meant 0.6 percent: the bottom of
+    // the codec's dB range, silent. 60 percent is about -42 dB.
+    bsp_audio_set_volume((float)volume);
+    {
+        float got = -1.0f;
+        esp_err_t gre = bsp_audio_get_volume(&got);
+        ESP_LOGI(TAG, "Set volume to %d, codec now %.2f (get 0x%x)", volume, got, gre);
+    }
     bsp_audio_set_amplifier(true);
+    ESP_LOGI(TAG, "Amplifier enabled");
 
     play_buffer_len = 0;
     play_buffer_cap = 0;
@@ -279,6 +287,10 @@ void DSP_Play(const uint8* data) {
     xSemaphoreGive(buffer_mutex);
 
     ESP_LOGD(TAG, "DSP_Play: %u samples at %u Hz", sample_count, src_rate);
+}
+
+int DSP_GetVolume(void) {
+    return volume;
 }
 
 uint8_t DSP_GetStatus(void) {

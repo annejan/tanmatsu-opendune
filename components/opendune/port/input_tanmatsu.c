@@ -19,6 +19,7 @@
 #include <sys/types.h>
 
 #include "sdlog.h"
+#include "input_tanmatsu.h"  // Input_Tanmatsu_Init/Pump (prototypes); DSP_GetVolume comes from dsp_tanmatsu.c.
 #include "types.h"  // Engine typedefs: uint8, uint16, uint32, bool.
 #include "../../../opendune/src/input/input.h"  // Engine input API.
 #include "../../../opendune/src/input/mouse.h"  // Mouse_EventHandler.
@@ -54,6 +55,7 @@ static arrow_hold_t s_arrows[4]; // UP, LEFT, RIGHT, DOWN (index 0-3)
 #ifndef OD_RELEASE
 // Unattended test: autorun.txt controls how long the app runs.
 static int autorun_volume = -1;
+static bool autorun_mission_wrote_ini = false;  // Set only if this run added the key, so the exit can remove it.
 static char autorun_what[32] = "";
 static bool autorun_active = false;
 static unsigned autorun_seconds = 0;
@@ -106,7 +108,7 @@ static bool autorun_read(char *what, size_t size, unsigned *seconds) {
         snprintf(ini_path, sizeof(ini_path), "%s/opendune.ini", ini_dir);
         mkdir(ini_dir, 0777);
         FILE* fi = fopen(ini_path, "r");
-        char buf[512]; size_t len = 0;
+        char buf[512] = ""; size_t len = 0;
         if (fi) {
             len = fread(buf, 1, sizeof(buf) - 1, fi);
             buf[len] = '\0';
@@ -119,6 +121,7 @@ static bool autorun_read(char *what, size_t size, unsigned *seconds) {
                 if (len > 0) fwrite(buf, 1, len, fo);
                 fputs("\n[opendune]\ndebug_skip_dialogs = 1\n", fo);
                 fclose(fo);
+                autorun_mission_wrote_ini = true;  // The exit task removes the key again.
                 ESP_LOGI(TAG, "mission: wrote %s debug_skip_dialogs = 1", ini_path);
             }
         } else {
@@ -126,6 +129,39 @@ static bool autorun_read(char *what, size_t size, unsigned *seconds) {
         }
     }
     return ok && what[0] != '\0';
+}
+
+// Remove debug_skip_dialogs = 1 from opendune.ini again, so a release build
+// or a human player does not inherit the mission run's dialog skip. Only the
+// key we wrote is removed (autorun_mission_wrote_ini). Line-based: the value
+// line may or may not start with a space.
+static void mission_remove_skip_key(void) {
+    const char* ini_path = "/sd/opendune/.config/opendune/opendune.ini";
+    FILE* fi = fopen(ini_path, "r");
+    if (fi == NULL) return;
+    static char buf[512];  // Same size the writer reads with; ini is small.
+    size_t len = fread(buf, 1, sizeof(buf) - 1, fi);
+    fclose(fi);
+    buf[len] = '\0';
+
+    // Find "debug_skip_dialogs" and cut its line.
+    char* p = strstr(buf, "debug_skip_dialogs");
+    if (p == NULL) return;
+    // Cut back to the line start (keep the preceding newline).
+    char* line_start = p;
+    while (line_start > buf && *(line_start - 1) != '\n') line_start--;
+    // Cut forward to the line end.
+    char* line_end = strstr(p, "\n");
+    size_t cut_from = (size_t)(line_start - buf);
+    size_t cut_len = line_end ? (size_t)(line_end + 1 - line_start) : (len - cut_from);
+    memmove(line_start, line_start + cut_len, len - (size_t)(line_start - buf) - cut_len + 1);
+    len -= cut_len;
+
+    FILE* fo = fopen(ini_path, "w");
+    if (fo == NULL) return;
+    fwrite(buf, 1, len, fo);
+    fclose(fo);
+    ESP_LOGI(TAG, "mission: removed debug_skip_dialogs from %s", ini_path);
 }
 
 // Check for an unfinished autorun run from a previous crash.
@@ -146,6 +182,9 @@ static void autorun_exit_task(void* arg) {
     ESP_LOGE(TAG, "autorun_exit_task started, will exit after %u s", autorun_seconds);
     vTaskDelay(pdMS_TO_TICKS(autorun_seconds * 1000));
     ESP_LOGE(TAG, "AUTORUN done");
+    // Mission run: take debug_skip_dialogs out of opendune.ini before the
+    // restart, so the human player does not play without the Mentat dialogs.
+    if (autorun_mission_wrote_ini) mission_remove_skip_key();
     sdlog_sync();
     // sdlog_sync() only sets a flag and notifies the writer task; the writer
     // wakes after a 200ms delay, drains the ring, and flushes. Without this
@@ -399,18 +438,20 @@ void Input_Tanmatsu_Pump(void) {
 		// NAVIGATION events: ignore arrows (SCONCODE path handles them);
 		// volume, space, power handled below.
 		else if (event.type == INPUT_EVENT_TYPE_NAVIGATION) {
-			if (event.args_navigation.key == BSP_INPUT_NAVIGATION_KEY_VOLUME_UP) {
-				float vol = 1.0f;
-				bsp_audio_get_volume(&vol);
-				vol += 0.1f;
-				if (vol > 1.0f) vol = 1.0f;
-				bsp_audio_set_volume(vol);
-			} else if (event.args_navigation.key == BSP_INPUT_NAVIGATION_KEY_VOLUME_DOWN) {
-				float vol = 1.0f;
-				bsp_audio_get_volume(&vol);
-				vol -= 0.1f;
+			if (event.args_navigation.key == BSP_INPUT_NAVIGATION_KEY_VOLUME_UP ||
+			    event.args_navigation.key == BSP_INPUT_NAVIGATION_KEY_VOLUME_DOWN) {
+				// bsp_audio_set_volume takes percent 0-100. Track it in a static:
+				// bsp_audio_get_volume returns a value scaled by 0.70, so keying
+				// off it drifts. Seed from what DSP_Init applied (autorun may set
+				// 40, not 100). Like quake/port/q_input.c: +/-5 per press.
+				static float vol = -1.0f;
+				if (vol < 0.0f) vol = (float)DSP_GetVolume();
+				if (!event.args_navigation.state) continue;  // Press only; the release also arrives here.
+				vol += (event.args_navigation.key == BSP_INPUT_NAVIGATION_KEY_VOLUME_UP) ? 5.0f : -5.0f;
 				if (vol < 0.0f) vol = 0.0f;
+				if (vol > 100.0f) vol = 100.0f;
 				bsp_audio_set_volume(vol);
+				ESP_LOGI(TAG, "NAV volume %s -> %.0f", event.args_navigation.key == BSP_INPUT_NAVIGATION_KEY_VOLUME_UP ? "up" : "down", vol);
 			} else if (event.args_navigation.key == BSP_INPUT_NAVIGATION_KEY_SPACE_L && event.args_navigation.state) {
 				Input_EventHandler(0x52);  // KP0 press → left click under MOUSE_EMUL.
 				Input_EventHandler(0x52 | 0x80);  // KP0 release.
