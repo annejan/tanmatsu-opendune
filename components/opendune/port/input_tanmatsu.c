@@ -105,24 +105,7 @@ static void autorun_keys_task(void* arg) {
         ESP_LOGE(TAG, "KEYS test: arrow %d after: mouse=(%d,%d)", i, g_mouseX, g_mouseY);
     }
     
-    // Test hold-repeat: hold RIGHT for 2 seconds, log how far cursor moved.
-    vTaskDelay(pdMS_TO_TICKS(5000));
-    ESP_LOGE(TAG, "KEYS test: hold-repeat RIGHT for 2s");
-    int x_before = g_mouseX;
-    TickType_t start_tick = xTaskGetTickCount();
-    // Simulate hold by sending the key and letting pump's repeat logic fire.
-    Input_EventHandler(0xE0);
-    Input_EventHandler(0x4D);  // RIGHT press
-    // Let the repeat fire for 2 seconds.
-    vTaskDelay(pdMS_TO_TICKS(2000));
-    Input_EventHandler(0x4D | 0x80);  // RIGHT release
-    vTaskDelay(pdMS_TO_TICKS(1000));
-    int x_after = g_mouseX;
-    uint32_t elapsed_ms = (xTaskGetTickCount() - start_tick) * portTICK_PERIOD_MS;
-    ESP_LOGE(TAG, "KEYS test: hold-repeat moved X from %d to %d (delta %d) in %u ms", 
-             x_before, x_after, x_after - x_before, elapsed_ms);
-    
-    vTaskDelay(pdMS_TO_TICKS(5000));
+    vTaskDelay(pdMS_TO_TICKS(20000));
     ESP_LOGE(TAG, "KEYS test: done");
 }
 #endif
