@@ -105,8 +105,7 @@ static void autorun_keys_task(void* arg) {
         ESP_LOGE(TAG, "KEYS test: arrow %d after: mouse=(%d,%d)", i, g_mouseX, g_mouseY);
     }
     
-    vTaskDelay(pdMS_TO_TICKS(20000));
-    ESP_LOGE(TAG, "KEYS test: done");
+    vTaskDelete(NULL);
 }
 #endif
 
