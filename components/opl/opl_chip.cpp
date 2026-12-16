@@ -146,19 +146,39 @@ extern "C" void opl_chip_render(int32_t* stereo, int frames, int gain) {
 
 // The DSP audio task mixes 16-bit blocks; the chip renders into 32-bit, so
 // convert here, clamped.
+static int32_t s_music_peak = 0;
+static int32_t s_clamped = 0;
+
+extern "C" void opl_chip_report_peaks(int music_peak, int clamped) {
+  s_music_peak = music_peak;
+  s_clamped = clamped;
+}
+
+extern "C" void opl_chip_get_peaks(int *music_peak, int *clamped) {
+  *music_peak = s_music_peak;
+  *clamped = s_clamped;
+}
+
 extern "C" void opl_chip_render_i16(int16_t* stereo, int frames, int gain) {
   static int32_t tmp[8192 * 2];
+  int music_peak = 0;
+  int clamped = 0;
   while (frames > 0) {
     int n = frames > (int)(sizeof(tmp) / sizeof(tmp[0]) / 2) ? (int)(sizeof(tmp) / sizeof(tmp[0]) / 2) : frames;
     memset(tmp, 0, (size_t)n * 2 * sizeof(int32_t));
     opl_chip_render(tmp, n, gain);
     for (int i = 0; i < n * 2; i++) {
       int v = stereo[i] + tmp[i];
-      if (v > 32767) v = 32767;
-      if (v < -32768) v = -32768;
+      if (v > 32767) { v = 32767; clamped++; }
+      if (v < -32768) { v = -32768; clamped++; }
       stereo[i] = (int16_t)v;
+    }
+    for (int i = 0; i < n * 2; i++) {
+      int v = tmp[i] < 0 ? -(int)tmp[i] : (int)tmp[i];
+      if (v > music_peak) music_peak = v;
     }
     stereo += n * 2;
     frames -= n;
   }
+  opl_chip_report_peaks(music_peak, clamped);
 }

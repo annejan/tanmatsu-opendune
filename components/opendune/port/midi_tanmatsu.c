@@ -1,5 +1,5 @@
 // SPDX-FileCopyrightText: 2026 Anne Jan Brouwer
-// SPDX-License-Identifier: GPL-3.0-or-later
+// SPDX-License-Identifier: GPL-2.0-or-later
 //
 // MIDI music driver for the Tanmatsu badge: replaces midi_none.c (silent stub).
 // OpenDUNE's mt32mpu.c parses the Dune II XMI music files into raw MIDI
@@ -9,12 +9,18 @@
 // mixes the result into each output block (dsp_tanmatsu.c calls
 // music_tanmatsu_mix()).
 //
-// Dune II's XMI music uses General MIDI programs (the engine sends program
-// changes on channels 1-8), not a Miles AIL timbre bank, so the OPL3's own
-// 2-op patches stand in for the instruments.
+// The OPL3 needs instruments: a Miles Sound System (AIL) "Global Timbre
+// Library" (an .AD file, the format of components/opl/opl_midi.c). No bank is
+// in this repository or in the binary. The player may put one on the SD card
+// as music.ad in the game's folder; without that file there is no music and
+// the engine runs as it does with its own silent MIDI stub. Experimental:
+// Dune II's XMI files were written for the MT-32, so the instruments of a
+// General MIDI bank do not match them.
 
 #include <stdbool.h>
 #include <stdint.h>
+#include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 
 #include "esp_log.h"
@@ -36,18 +42,37 @@ static uint32 s_midi_events;
 // render_i16 clamps to int16.
 #define MUSIC_GAIN 12
 
+// The largest bank file that is read: an AIL bank with all 128 melodic
+// programs and the drums is under 4 KB.
+#define BANK_MAX 65536
+
+// Read music.ad from the game's folder ($HOME, set in main.c) into the OPL
+// MIDI player. False when the file is absent or is not a bank.
+static bool load_bank_from_card(void) {
+    const char* home = getenv("HOME");
+    if (!home) return false;
+    char path[128];
+    snprintf(path, sizeof(path), "%s/music.ad", home);
+    FILE* f = fopen(path, "rb");
+    if (!f) return false;
+    uint8_t* bank = malloc(BANK_MAX);
+    size_t   size = bank ? fread(bank, 1, BANK_MAX, f) : 0;
+    fclose(f);
+    // opl_midi_load_bank() copies the timbres, so the file's bytes can go.
+    bool ok = size > 0 && opl_midi_load_bank(bank, size);
+    free(bank);
+    ESP_LOGI("music", "%s: %s (%d bytes)", path, ok ? "bank loaded" : "not a bank", (int)size);
+    return ok;
+}
+
 bool midi_init(void) {
     // The engine calls this once per game session, from MPU_Init()
-    // (mt32mpu.c:898). Reset the chip for the DSP's output rate, and load the
-    // Westwood AdLib instrument bank (warcraft2.ad, from Duke3D's libADLMIDI
-    // fm_banks/ail) so the OPL3 has timbres to play: Dune II's XMI music sends
-    // program changes on channels 1-8, and without a bank opl_midi's note_on()
-    // drops every note.
-    static const uint8_t bank[] = {
-        #include "warcraft2_ad.h"
-    };
-    bool ok = opl_midi_load_bank(bank, sizeof(bank));
-    ESP_LOGI("music", "opl_midi_load_bank: %s (%d bytes)", ok ? "ok" : "FAILED", (int)sizeof(bank));
+    // (mt32mpu.c:898). Without a bank opl_midi's note_on() drops every note,
+    // so report "no MIDI" and let the engine play without music.
+    if (!load_bank_from_card()) {
+        ESP_LOGI("music", "no music.ad on the card: no music");
+        return false;
+    }
     opl_midi_reset(22050);
     s_midi_ready = true;
     return true;
@@ -84,19 +109,19 @@ void midi_reset(void) {
 // frames to `stereo` (16-bit signed, interleaved), times gain/128.
 void music_tanmatsu_mix(int16_t* stereo, int frames) {
     if (!s_midi_ready) return;
-    // The OPL3's own output is quiet next to the VOC effects; scale it up
-    // (clamped in render_i16) so the music is audible at codec volume 15.
+    // The OPL3 renders samples around (s-128)<<8 on the ymfm side, and the render
+    // wrapper scales by gain>>7: with gain 128 the music peaks far below the VOC
+    // effects (measured ~-861, about 31 dB down). Scale the music by this factor;
+    // render_i16 clamps to int16.
     opl_chip_render_i16(stereo, frames, MUSIC_GAIN * 128);
-    // Every 5 s: MIDI events and the loudest sample in the block.
+    // Every 5 s: MIDI events, music peak (before the mix), clamped count.
     static uint32 last_report = 0;
     uint32 now = xTaskGetTickCount() * portTICK_PERIOD_MS;
     if (now - last_report > 5000) {
         last_report = now;
-        int peak = 0;
-        for (int i = 0; i < frames * 2; i++) {
-            int v = stereo[i] < 0 ? -stereo[i] : stereo[i];
-            if (v > peak) peak = v;
-        }
-        ESP_LOGI("music", "events=%u gain=%d peak=%d", (unsigned)s_midi_events, MUSIC_GAIN, peak);
+        int music_peak = 0, clamped = 0;
+        opl_chip_get_peaks(&music_peak, &clamped);
+        ESP_LOGI("music", "events=%u gain=%d music_peak=%d clamped=%d",
+                 (unsigned)s_midi_events, MUSIC_GAIN, music_peak, clamped);
     }
 }
