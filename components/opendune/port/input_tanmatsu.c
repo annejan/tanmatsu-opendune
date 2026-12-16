@@ -35,7 +35,7 @@
 // BSP queue has 32 places (badge_bsp_input.c); a key press can be three events.
 #define QUEUE_TIMEOUT_MS 0  // Non-blocking drain.
 
-static const char *TAG = "Input";
+static const char *TAG __attribute__((unused)) = "Input";
 
 // Arrow key hold-repeat: track when each arrow was pressed, repeat faster over time.
 #define ARROW_REPEAT_START_MS 300   // First repeat after 300 ms hold
@@ -48,7 +48,7 @@ typedef struct {
 } arrow_hold_t;
 static arrow_hold_t s_arrows[4]; // UP, LEFT, RIGHT, DOWN (index 0-3)
 
-#ifndef INPUT_TANMATSU_RELEASE
+#ifndef OD_RELEASE
 // Unattended test: autorun.txt controls how long the app runs.
 static int autorun_volume = -1;
 static char autorun_what[32] = "";
@@ -105,7 +105,7 @@ static void autorun_check_crashed(void) {
 }
 #endif
 
-#ifndef INPUT_TANMATSU_RELEASE
+#ifndef OD_RELEASE
 static void autorun_exit_task(void* arg) {
     (void)arg;
     ESP_LOGE(TAG, "autorun_exit_task started, will exit after %u s", autorun_seconds);
@@ -161,7 +161,7 @@ static void autorun_keys_task(void* arg) {
     vTaskDelete(NULL);
 }
 
-#ifndef INPUT_TANMATSU_RELEASE
+#ifndef OD_RELEASE
 // Mission autorun: step table executed by Input_Tanmatsu_Pump() on the game task's
 // stack. A separate 4096-byte task overflowed the stack (MCAUSE 0x1b, build 36bf44c):
 // space-in-intro goes deeper into the engine than arrow keys did. One step per pump
@@ -212,7 +212,7 @@ void Input_Tanmatsu_Init(void) {
 	Input_Flags_SetBits(INPUT_FLAG_MOUSE_EMUL);
 	usb_mouse_start();
 
-#ifndef INPUT_TANMATSU_RELEASE
+#ifndef OD_RELEASE
 	char what[32] = "";
 	unsigned seconds = 0;
 	// Check for crashed autorun run from previous boot
@@ -235,7 +235,7 @@ void Input_Tanmatsu_Init(void) {
 }
 
 int Input_Tanmatsu_GetAutorunVolume(void) {
-#ifndef INPUT_TANMATSU_RELEASE
+#ifndef OD_RELEASE
 	return autorun_volume;
 #else
 	return -1;
@@ -243,7 +243,7 @@ int Input_Tanmatsu_GetAutorunVolume(void) {
 }
 
 int Input_Tanmatsu_GetAutorunTone(void) {
-#ifndef INPUT_TANMATSU_RELEASE
+#ifndef OD_RELEASE
 	return strcmp(autorun_what, "tone") == 0;
 #else
 	return 0;
@@ -251,7 +251,7 @@ int Input_Tanmatsu_GetAutorunTone(void) {
 }
 
 void Input_Tanmatsu_Pump(void) {
-#ifndef INPUT_TANMATSU_RELEASE
+#ifndef OD_RELEASE
 	// Mission autorun: one script step per pump call, on the game task's stack.
 	if (autorun_active && strcmp(autorun_what, "mission") == 0) {
 		// KEY release: send the release byte on the pump call after the press.

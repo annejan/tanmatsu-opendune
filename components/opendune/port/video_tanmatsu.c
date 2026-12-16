@@ -59,7 +59,7 @@ static uint32_t s_palette[256];         // ARGB8888 entries (0xAARRGGBB)
 static bool     s_initialized  = false;
 
 // Frame rate measurement (debug build only).
-#ifndef INPUT_TANMATSU_RELEASE
+#ifndef OD_RELEASE
 static uint32_t s_frame_count = 0;
 static int64_t s_total_time_us = 0;
 static int64_t s_max_time_us = 0;
@@ -108,7 +108,7 @@ void Video_Tick(void)
 		return;
 	}
 
-#ifndef INPUT_TANMATSU_RELEASE
+#ifndef OD_RELEASE
 	int64_t start_us = esp_timer_get_time();
 #endif
 
@@ -122,7 +122,7 @@ void Video_Tick(void)
 	display_present_l8_async(s_framebuffer, s_palette);
 	display_present_wait();
 
-#ifndef INPUT_TANMATSU_RELEASE
+#ifndef OD_RELEASE
 	int64_t end_us = esp_timer_get_time();
 	int64_t delta_us = end_us - start_us;
 	s_frame_count++;
