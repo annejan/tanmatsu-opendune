@@ -33,6 +33,17 @@
 
 static const char *TAG = "Input";
 
+// Arrow key hold-repeat: track when each arrow was pressed, repeat faster over time.
+#define ARROW_REPEAT_START_MS 300   // First repeat after 300 ms hold
+#define ARROW_REPEAT_MIN_MS 50      // Minimum gap between repeats when fast
+#define ARROW_REPEAT_MAX_MS 200     // Maximum gap between repeats when slow
+typedef struct {
+    uint32_t press_tick;      // When first pressed (0 = not held)
+    uint32_t last_repeat_tick; // Last repeat
+    uint8_t arrow_scancode;    // 0x48, 0x4B, 0x4D, 0x50 (after 0xE0 translation)
+} arrow_hold_t;
+static arrow_hold_t s_arrows[4]; // UP, LEFT, RIGHT, DOWN (index 0-3)
+
 #ifndef INPUT_TANMATSU_RELEASE
 // Unattended test: autorun.txt controls how long the app runs.
 static int autorun_volume = -1;
@@ -67,8 +78,9 @@ static TickType_t autorun_start_ticks = 0;
 #ifndef INPUT_TANMATSU_RELEASE
 static void autorun_exit_task(void* arg) {
     (void)arg;
+    ESP_LOGE(TAG, "autorun_exit_task started, will exit after %u s", autorun_seconds);
     vTaskDelay(pdMS_TO_TICKS(autorun_seconds * 1000));
-    ESP_LOGI(TAG, "AUTORUN done");
+    ESP_LOGE(TAG, "AUTORUN done");
     sdlog_sync();
     bsp_device_restart_to_launcher();
     // Should not reach here.
@@ -92,7 +104,25 @@ static void autorun_keys_task(void* arg) {
         vTaskDelay(pdMS_TO_TICKS(500));
         ESP_LOGE(TAG, "KEYS test: arrow %d after: mouse=(%d,%d)", i, g_mouseX, g_mouseY);
     }
-    vTaskDelay(pdMS_TO_TICKS(10000));
+    
+    // Test hold-repeat: hold RIGHT for 2 seconds, log how far cursor moved.
+    vTaskDelay(pdMS_TO_TICKS(5000));
+    ESP_LOGE(TAG, "KEYS test: hold-repeat RIGHT for 2s");
+    int x_before = g_mouseX;
+    TickType_t start_tick = xTaskGetTickCount();
+    // Simulate hold by sending the key and letting pump's repeat logic fire.
+    Input_EventHandler(0xE0);
+    Input_EventHandler(0x4D);  // RIGHT press
+    // Let the repeat fire for 2 seconds.
+    vTaskDelay(pdMS_TO_TICKS(2000));
+    Input_EventHandler(0x4D | 0x80);  // RIGHT release
+    vTaskDelay(pdMS_TO_TICKS(1000));
+    int x_after = g_mouseX;
+    uint32_t elapsed_ms = (xTaskGetTickCount() - start_tick) * portTICK_PERIOD_MS;
+    ESP_LOGE(TAG, "KEYS test: hold-repeat moved X from %d to %d (delta %d) in %u ms", 
+             x_before, x_after, x_after - x_before, elapsed_ms);
+    
+    vTaskDelay(pdMS_TO_TICKS(5000));
     ESP_LOGE(TAG, "KEYS test: done");
 }
 #endif
@@ -176,6 +206,17 @@ void Input_Tanmatsu_Pump(void) {
 			if ((sc & 0xFF00) == 0xE000) {
 				Input_EventHandler(0xE0);  // Escape code.
 				Input_EventHandler((uint8_t)(sc_low | release_bit));
+				// Track arrow key hold for repeat.
+				if (sc_low == 0x48 || sc_low == 0x4B || sc_low == 0x4D || sc_low == 0x50) {
+					int idx = (sc_low == 0x48) ? 0 : (sc_low == 0x4B) ? 1 : (sc_low == 0x4D) ? 2 : 3;
+					if (release_bit) {
+						s_arrows[idx].press_tick = 0;  // Key released.
+					} else {
+						s_arrows[idx].press_tick = xTaskGetTickCount();
+						s_arrows[idx].last_repeat_tick = xTaskGetTickCount();
+						s_arrows[idx].arrow_scancode = sc_low;
+					}
+				}
 			} else {
 				Input_EventHandler((uint8_t)(sc_low | release_bit));
 			}
@@ -208,5 +249,27 @@ void Input_Tanmatsu_Pump(void) {
 			}
 		}
 		// KEYBOARD (ascii) events: ignore (games read SCANCODE only).
+	}
+
+	// Arrow key hold-repeat: synthesize repeated key presses while held.
+	TickType_t now = xTaskGetTickCount();
+	for (int i = 0; i < 4; i++) {
+		if (s_arrows[i].press_tick == 0) continue;  // Not held.
+		uint32_t held_ms = (now - s_arrows[i].press_tick) * portTICK_PERIOD_MS;
+		if (held_ms < ARROW_REPEAT_START_MS) continue;  // Too early.
+		
+		// Growing speed: start at 200ms gap, accelerate to 50ms over 2 seconds.
+		uint32_t repeat_gap_ms = ARROW_REPEAT_MAX_MS;
+		if (held_ms > 500) {
+			repeat_gap_ms = ARROW_REPEAT_MAX_MS - ((held_ms - 500) * (ARROW_REPEAT_MAX_MS - ARROW_REPEAT_MIN_MS) / 1500);
+			if (repeat_gap_ms < ARROW_REPEAT_MIN_MS) repeat_gap_ms = ARROW_REPEAT_MIN_MS;
+		}
+		
+		if ((now - s_arrows[i].last_repeat_tick) * portTICK_PERIOD_MS >= repeat_gap_ms) {
+			s_arrows[i].last_repeat_tick = now;
+			// Send repeat: Input_EventHandler will translate it.
+			Input_EventHandler(0xE0);
+			Input_EventHandler(s_arrows[i].arrow_scancode);
+		}
 	}
 }
