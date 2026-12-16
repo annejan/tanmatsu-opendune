@@ -20,7 +20,7 @@ Port of Dune II (Westwood, 1993) to the Tanmatsu badge, using OpenDUNE
 - Release build: 749K, "KEYS test" and "AUTORUN" strings NOT present, hold-repeat code compiled in (s_arrows symbol exists, Input_Tanmatsu_Pump compiled).
 - Autorun "mission" build 36bf44c: "Stack protection fault" in task 'mission'. Input_EventHandler(0x39) from helper task crashed at 13.5s. Engine input code (Input_EventHandler, Input_HandleInput) is not thread-safe: modifies global state (s_input_extendedKey, s_activeInputMap) without synchronization. Two tasks calling Input_EventHandler concurrently corrupts the input queue or overflows the task stack.
 
-**Blocker:** Input_EventHandler cannot be called from a separate FreeRTOS task while the engine runs in the game task. The broker's assumption that Input_EventHandler is "safe from another task, like the DOS game's interrupt model" is incorrect for this port. Need a different mechanism to skip the intro and reach the menu: e.g., set global variables and let the engine task poll them, or increase the mission task stack size, or run the mission logic in the game task itself.
+**Blocker:** MCAUSE 0x1b = stack overflow of 4096-byte helper task. The task had too little stack for engine calls; Input_EventHandler in the intro goes deeper than arrow keys. Fix: run the script inside Input_Tanmatsu_Pump() (game task's stack), not a separate task.
 
 ## Questions for the human
 

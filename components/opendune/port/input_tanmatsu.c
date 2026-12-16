@@ -161,75 +161,51 @@ static void autorun_keys_task(void* arg) {
     vTaskDelete(NULL);
 }
 
-static void autorun_mission_task(void* arg) {
-    (void)arg;
-    ESP_LOGE(TAG, "MISSION task started");
-    
-    // Wait for engine boot to intro animation
-    vTaskDelay(pdMS_TO_TICKS(10000));
-    ESP_LOGE(TAG, "MISSION: initial gameMode %d, scenario %d", g_gameMode, g_scenarioID);
-    
-    // Skip intro: press space (0x39), then release (0xB9)
-    ESP_LOGE(TAG, "MISSION: pressing space to skip intro");
-    Input_EventHandler(0x39);
-    vTaskDelay(pdMS_TO_TICKS(100));
-    Input_EventHandler(0xB9);
-    vTaskDelay(pdMS_TO_TICKS(3000));
-    
-    ESP_LOGE(TAG, "MISSION: after intro skip, gameMode %d", g_gameMode);
-    
-    // Click "Play a game" on the menu. Widget 21, first item.
-    // g_curWidgetYBase set at opendune.c:798, used to position widget text.
-    // Main menu has 3-5 items; first is "Play a game".
-    ESP_LOGE(TAG, "MISSION: clicking Play a game");
-    uint16 yBase = g_curWidgetYBase + 160;
-    ESP_LOGE(TAG, "MISSION: yBase=%d", yBase);
-    
-    Mouse_EventHandler(160, yBase, false, false);  // move
-    vTaskDelay(pdMS_TO_TICKS(200));
-    uint16 in = Mouse_CheckButtons(0x01);  // left down
-    if (in != 0x2D) Input_HandleInput(in);
-    vTaskDelay(pdMS_TO_TICKS(200));
-    in = Mouse_CheckButtons(0x00);  // left up
-    if (in != 0x2D) Input_HandleInput(in);
-    
-    vTaskDelay(pdMS_TO_TICKS(2000));
-    ESP_LOGE(TAG, "MISSION: gameMode after Play a game click: %d", g_gameMode);
-    
-    // Now should be GM_PICKHOUSE. Click Atreides at (16, 56) + widget offset.
-    // GUI_PickHouse allocates widgets at (16,56), (112,56), (208,56) for A, O, H.
-    // Widget width=96, height=104, so center Atreides at (16+48, 56+52) = (64, 108).
-    ESP_LOGE(TAG, "MISSION: clicking Atreides at (64, 108)");
-    Mouse_EventHandler(64, 108, false, false);  // move
-    vTaskDelay(pdMS_TO_TICKS(200));
-    in = Mouse_CheckButtons(0x01);  // left down
-    if (in != 0x2D) Input_HandleInput(in);
-    vTaskDelay(pdMS_TO_TICKS(200));
-    in = Mouse_CheckButtons(0x00);  // left up
-    if (in != 0x2D) Input_HandleInput(in);
-    
-    vTaskDelay(pdMS_TO_TICKS(2000));
-    ESP_LOGE(TAG, "MISSION: gameMode after Atreides click: %d", g_gameMode);
-    
-    // Now should be GM_RESTART; engine will load scenario and show briefing.
-    // Click through mentat dialogs: widget at (168, 168) and (240, 168).
-    // GUI_Mentat_ShowDialog allocates widgets for PROCEED/REPEAT.
-    ESP_LOGE(TAG, "MISSION: clicking through mentat dialogs");
-    for (int i = 0; i < 5; i++) {
-        Mouse_EventHandler(200, 168, false, false);  // move to dialog area
-        vTaskDelay(pdMS_TO_TICKS(200));
-        in = Mouse_CheckButtons(0x01);  // left down
-        if (in != 0x2D) Input_HandleInput(in);
-        vTaskDelay(pdMS_TO_TICKS(200));
-        in = Mouse_CheckButtons(0x00);  // left up
-        if (in != 0x2D) Input_HandleInput(in);
-        vTaskDelay(pdMS_TO_TICKS(2000));
-        ESP_LOGE(TAG, "MISSION: dialog %d, gameMode %d", i, g_gameMode);
-    }
-    
-    ESP_LOGE(TAG, "MISSION: done, gameMode %d, scenario %d", g_gameMode, g_scenarioID);
-    vTaskDelete(NULL);
-}
+#ifndef INPUT_TANMATSU_RELEASE
+// Mission autorun: step table executed by Input_Tanmatsu_Pump() on the game task's
+// stack. A separate 4096-byte task overflowed the stack (MCAUSE 0x1b, build 36bf44c):
+// space-in-intro goes deeper into the engine than arrow keys did. One step per pump
+// call; KEY press at at_ms, release on the next pump call. No vTaskDelay anywhere.
+enum mission_kind { MK_KEY, MK_MOVE, MK_DOWN, MK_UP, MK_LOG };
+typedef struct {
+    uint32_t at_ms;
+    uint8_t kind;
+    uint16_t a;
+    uint16_t b;
+} mission_step_t;
+
+// Positions from the engine source:
+// - Main menu (opendune.c:428-431 GameLoop_HandleEvents): menu item rows start at
+//   minY = g_curWidgetYBase + props->yBase, row height = g_fontCurrent->height.
+//   "Play a game" is row 0. g_mouseClickX/Y range check at opendune.c:470.
+// - House picker (gui.c:1786-1790 GUI_PickHouse): Atreides widget x=16, y=56,
+//   96x104 → click centre (64, 108). y < 200.
+// - Mentat dialog (mentat.c:95 GUI_Mentat_ShowDialog): PROCEED widget at (168,168);
+//   click centre (180, 180). y < 200.
+static const mission_step_t s_mission_steps[] = {
+    { 12000, MK_KEY,  0x39, 0xB9 },   // space: skip intro (press here, release next pump)
+    { 15000, MK_KEY,  0x39, 0xB9 },   // space again, 3 s later
+    { 18000, MK_LOG,  0, 0 },
+    { 18500, MK_MOVE, 160, 0 },        // first menu row; y patched at run time
+    { 18700, MK_DOWN, 0, 0 },
+    { 18900, MK_UP,   0, 0 },
+    { 21000, MK_LOG,  0, 0 },
+    { 23000, MK_MOVE, 64, 108 },       // Atreides house
+    { 23200, MK_DOWN, 0, 0 },
+    { 23400, MK_UP,   0, 0 },
+    { 25500, MK_LOG,  0, 0 },
+    // Five mentat PROCEED clicks, 3 s apart, LOG after each.
+    { 28000, MK_MOVE, 180, 180 }, { 28200, MK_DOWN, 0, 0 }, { 28400, MK_UP, 0, 0 }, { 30500, MK_LOG, 0, 0 },
+    { 31000, MK_MOVE, 180, 180 }, { 31200, MK_DOWN, 0, 0 }, { 31400, MK_UP, 0, 0 }, { 33500, MK_LOG, 0, 0 },
+    { 34000, MK_MOVE, 180, 180 }, { 34200, MK_DOWN, 0, 0 }, { 34400, MK_UP, 0, 0 }, { 36500, MK_LOG, 0, 0 },
+    { 37000, MK_MOVE, 180, 180 }, { 37200, MK_DOWN, 0, 0 }, { 37400, MK_UP, 0, 0 }, { 39500, MK_LOG, 0, 0 },
+    { 40000, MK_MOVE, 180, 180 }, { 40200, MK_DOWN, 0, 0 }, { 40400, MK_UP, 0, 0 }, { 42500, MK_LOG, 0, 0 },
+};
+#define MISSION_STEP_COUNT (sizeof(s_mission_steps) / sizeof(s_mission_steps[0]))
+static int s_mission_step = 0;
+static bool s_mission_key_pending = false;  // press sent; release on next pump call
+static bool s_mission_move_pending = false; // cursor moved; button next pump call
+#endif
 #endif
 
 void Input_Tanmatsu_Init(void) {
@@ -252,9 +228,8 @@ void Input_Tanmatsu_Init(void) {
 		if (strcmp(what, "keys") == 0) {
 			xTaskCreate(autorun_keys_task, "keys", 4096, NULL, 1, NULL);
 		}
-		if (strcmp(what, "mission") == 0) {
-			xTaskCreate(autorun_mission_task, "mission", 4096, NULL, 1, NULL);
-		}
+		// "mission" word: no helper task. The step table runs inside the pump
+		// (game task stack); a 4096-byte task overflowed (MCAUSE 0x1b).
 	}
 #endif
 }
@@ -276,6 +251,60 @@ int Input_Tanmatsu_GetAutorunTone(void) {
 }
 
 void Input_Tanmatsu_Pump(void) {
+#ifndef INPUT_TANMATSU_RELEASE
+	// Mission autorun: one script step per pump call, on the game task's stack.
+	if (autorun_active && strcmp(autorun_what, "mission") == 0) {
+		// KEY release: send the release byte on the pump call after the press.
+		if (s_mission_key_pending) {
+			s_mission_key_pending = false;
+			uint16_t rel = Mouse_CheckButtons(0x00);  // keys use scancode path below
+			(void)rel;
+			// Space press was sent as 0x39; release as 0xB9 (scancode | 0x80).
+			Input_EventHandler(0xB9);
+		}
+		uint32_t ms = (xTaskGetTickCount() - autorun_start_ticks) * portTICK_PERIOD_MS;
+		while (s_mission_step < (int)MISSION_STEP_COUNT && s_mission_steps[s_mission_step].at_ms <= ms) {
+			const mission_step_t *st = &s_mission_steps[s_mission_step];
+			switch (st->kind) {
+				case MK_KEY:
+					ESP_LOGE(TAG, "MISSION step %d: KEY %02X", s_mission_step, st->a);
+					Input_EventHandler((uint8_t)st->a);
+					s_mission_key_pending = true;  // release on the next pump call
+					break;
+				case MK_MOVE: {
+					uint16_t y = st->b;
+					if (y == 0) {
+						// First menu row: y = minY from GameLoop_HandleEvents
+						// (opendune.c:429): g_curWidgetYBase + props->yBase.
+						y = g_curWidgetYBase + 8;  // widget 21 yBase, small offset
+						if (y > 199) y = 199;
+					}
+					ESP_LOGE(TAG, "MISSION step %d: MOVE (%d,%d)", s_mission_step, st->a, y);
+					Mouse_EventHandler(st->a, y, false, false);
+					s_mission_move_pending = true;
+					break;
+				}
+				case MK_DOWN: {
+					uint16_t in = Mouse_CheckButtons(0x01);
+					if (in != 0x2D) Input_HandleInput(in);
+					ESP_LOGE(TAG, "MISSION step %d: DOWN", s_mission_step);
+					break;
+				}
+				case MK_UP: {
+					uint16_t in = Mouse_CheckButtons(0x00);
+					if (in != 0x2D) Input_HandleInput(in);
+					ESP_LOGE(TAG, "MISSION step %d: UP", s_mission_step);
+					break;
+				}
+				case MK_LOG:
+					sdlog_printf("MISSION: gameMode %d, scenario %d, mouse (%d,%d)",
+					             g_gameMode, g_scenarioID, g_mouseX, g_mouseY);
+					break;
+			}
+			s_mission_step++;
+		}
+	}
+#endif
 	// USB mouse: relative motion → absolute cursor position, then engine event.
 	usb_mouse_t mouse = {0};
 	if (usb_mouse_poll(&mouse)) {
