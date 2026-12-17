@@ -5,7 +5,7 @@ PORT ?= /dev/ttyACM0
 # Application metadata (see metadata/metadata.json)
 APP_SLUG ?= com.annejan.opendune
 APP_TITLE ?= OpenDUNE
-APP_REVISION ?= 2
+APP_REVISION ?= 3
 APP_DIR ?= /int/apps/$(APP_SLUG)
 # install-sd: the launcher lists apps in /sd/apps/<slug> and copies the
 # executable that metadata.json names into AppFS when it starts the app.

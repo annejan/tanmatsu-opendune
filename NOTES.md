@@ -48,6 +48,10 @@ BadgeLink, claim released. You heard it.
   Voice_Play → Driver_Voice_Play → DSP_Play (opendune/src/audio/sound.c:152,
   driver.c:255). g_enableVoices default true. No port change needed.
 - **Volume keys never above 50 during testing** (user instruction, 2026-12-17).
+- **Final tuning (d9f7470):** MUSIC_GAIN 2 (music ~6 dB under the VOC voices),
+  default volume 50. User listened to build version 4: "this played and
+  sounded well." This is the 0.1.2 state; v0.1.1 (tagged earlier tonight)
+  still has the too-loud music at gain 12 and the 100% default.
 
 ## For the human, morning of 2026-12-16
 
