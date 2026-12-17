@@ -33,8 +33,9 @@ static char const TAG[] = "dsp";
 static i2s_chan_handle_t i2s_handle = NULL;
 static volatile bool running = false;
 static TaskHandle_t audio_task_handle = NULL;
-static int volume = 100;  // Percent 0-100, as bsp_audio_set_volume wants. Overridden by
-                          // the third line of autorun.txt in debug builds.
+static int volume = 50;  // Percent 0-100, as bsp_audio_set_volume wants; same as
+                         // BSP's own init default. Overridden by the third line of
+                         // autorun.txt in debug builds.
 static volatile bool tone_mode = false;  // Test: 1000 Hz sine for 2 s.
 
 static uint8_t *play_buffer = NULL;
