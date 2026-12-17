@@ -39,6 +39,15 @@ BadgeLink, claim released. You heard it.
   run; removed by hand tonight — ini is 0 bytes now.)
 - `bsp_audio_set_amplifier_force(true)` removed again: it was a guess for this
   bug and can keep the speaker on with headphones in.
+- **Music too loud (84326d2):** MUSIC_GAIN 12 → 4. At gain 12 the log showed
+  peaks 178-221K with ~600 clamps per 5 s (5-7x over full scale). At gain 4:
+  peaks 17-78K, clamps 0-62 per 5 s (log18). User: "music is overly loud".
+  If music is now too soft against effects, 6 is the step up.
+- **Speech works:** the intro voice the user heard is real — engine loads
+  per-house VOC files (e.g. ZARRIVE.VOC) from VOC.PAK via Sound_LoadVoc →
+  Voice_Play → Driver_Voice_Play → DSP_Play (opendune/src/audio/sound.c:152,
+  driver.c:255). g_enableVoices default true. No port change needed.
+- **Volume keys never above 50 during testing** (user instruction, 2026-12-17).
 
 ## For the human, morning of 2026-12-16
 
