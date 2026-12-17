@@ -82,3 +82,7 @@ the run, and goes back to the launcher when the time in it is up.
 The app as a whole is under the GPL version 2. See `LICENSE` and
 `REUSE.toml`. Dune II is a trademark of its owners; this is not an official
 product.
+
+Install it from the Tanmatsu app repository (pull request
+[Nicolai-Electronics/app-repository#322](https://github.com/Nicolai-Electronics/app-repository/pull/322),
+OpenDUNE 0.1.2).
