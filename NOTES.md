@@ -3,6 +3,43 @@
 Port of Dune II (Westwood, 1993) to the Tanmatsu badge, using OpenDUNE
 (GPL-2.0, C89 + SDL2) as the engine.
 
+## For the human, morning of 2026-12-17
+
+**SOUND IS FIXED (commit f4a8248). You already heard it tonight — "yes .. that worked !! we got sound".**
+
+**What the bug was:** `bsp_audio_set_volume()` takes a percentage 0-100, not a
+0.0-1.0 fraction (BSP's own init calls it with 50.0; es8156 clamps 0-100 and
+maps to dB). The port passed 0.15-1.0, so the codec sat at the bottom of its
+dB range: silence, even though I2S writes succeeded. The tone test, the amp
+force, the SDP format — all red herrings; that path was fine. Cause and fix:
+`data/volume-fix.txt` (from the skills session).
+
+**Proof tonight:** autorun "play" 45 s at volume 40 (log /tmp/opencode/log17.txt):
+`Set volume to 40, codec now 39.78` — the line that was `0.56` before. Music
+playing (gain 12, peaks 100-220K), "Sound finished", clean exit, badge back in
+BadgeLink, claim released. You heard it.
+
+**What to check in the morning:**
+- Effects: VOC sounds on unit orders and construction — audible now.
+- Music: OPL3 music under gameplay. MUSIC_GAIN went back to 12 (it was raised
+  to 48 while the volume was broken). If music is too soft against the effects,
+  raise MUSIC_GAIN in midi_tanmatsu.c and rebuild.
+- Volume keys: both directions, ±5% per press, starting from 100 (or the
+  autorun volume). Press only — release does nothing. They work in the game and
+  on the main menu.
+- The debug build with the fix is installed in AppFS (`com.annejan.opendune`,
+  version 2) and the card copy in /sd/apps is replaced.
+
+**Also fixed tonight:**
+- `char buf[512]` uninitialised before `strstr` in the mission autorun (read
+  garbage when no opendune.ini existed).
+- Mission autorun now removes `debug_skip_dialogs = 1` from
+  `/sd/opendune/.config/opendune/opendune.ini` at its end, so you do not play
+  without the Mentat dialogs. (The key was on the card from the last mission
+  run; removed by hand tonight — ini is 0 bytes now.)
+- `bsp_audio_set_amplifier_force(true)` removed again: it was a guess for this
+  bug and can keep the speaker on with headphones in.
+
 ## For the human, morning of 2026-12-16
 
 **Commits since bb9c4b6 (not in 0.1.0 release build):**
