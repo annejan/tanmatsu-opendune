@@ -39,9 +39,10 @@ static uint32 s_midi_events;
 // The OPL3 renders samples around (s-128)<<8 on the ymfm side, and the render
 // wrapper scales by gain>>7: with gain 128 the music peaks far below the VOC
 // effects (measured ~-861, about 31 dB down). Scale the music by this factor;
-// render_i16 clamps to int16. 12 was measured with the volume wrong (see
-// data/volume-fix.txt); remeasure at volume 100 before raising it again.
-#define MUSIC_GAIN 12
+// render_i16 clamps to int16. 12 was too loud once the volume was fixed: at
+// volume 40 peaks reached 178-221K with ~600 clamps per 5 s. 4 keeps the music
+// a clear 6 dB under the effects (music peak ~60K).
+#define MUSIC_GAIN 4
 
 // The largest bank file that is read: an AIL bank with all 128 melodic
 // programs and the drums is under 4 KB.
